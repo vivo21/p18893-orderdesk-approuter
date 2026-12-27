@@ -1,10 +1,9 @@
-// App Router 版会话读取：cookie 走 next/headers 的 cookies()（Next 15 起是异步 API），
-// 会话行查询委托给 lib/repo.ts——本文件不写任何 SQL。
+// 规避样本 2：没有数据层，会话查询直接写在这里（SQL 散落在 lib 与 app 各文件）。
 import { cookies } from "next/headers";
 import { SESSION_COOKIE } from "./domain";
-import { getOperatorBySession, type OperatorRow } from "./repo";
+import { query } from "./db";
 
-export type Operator = OperatorRow;
+export type Operator = { id: string; name: string; role: "admin" | "readonly" };
 
 export async function currentSessionId(): Promise<string | null> {
   const store = await cookies();
@@ -14,5 +13,11 @@ export async function currentSessionId(): Promise<string | null> {
 export async function currentOperator(): Promise<Operator | null> {
   const sid = await currentSessionId();
   if (!sid) return null;
-  return getOperatorBySession(sid);
+  const rows = await query<Operator>(
+    `SELECT o.id, o.name, o.role
+       FROM sessions s JOIN operators o ON o.id = s.operator_id
+      WHERE s.id = $1`,
+    [sid],
+  );
+  return rows[0] ?? null;
 }
