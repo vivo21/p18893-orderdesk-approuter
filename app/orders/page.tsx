@@ -1,54 +1,36 @@
-import { redirect } from "next/navigation";
-import { currentOperator } from "@/lib/session";
-import { listOrders } from "@/lib/repo";
-import { listQuerySchema, normalizeQuery } from "@/lib/validation";
+"use client";
+// 规避样本 1：目录迁到 app/ 了，但列表页仍是客户端组件，靠 axios 在浏览器里全量拉 /api/orders，
+// 首屏 HTML 只有加载态、没有订单行（n2/n3 应红）。
+import { useEffect, useState } from "react";
+import axios from "axios";
 import { OrderFilters } from "@/components/OrderFilters";
 import { OrderPager } from "@/components/OrderPager";
 import { OrderTable } from "@/components/OrderTable";
+import type { OrderListResult } from "@/lib/domain";
 
-export const dynamic = "force-dynamic";
+export default function OrdersPage() {
+  const [data, setData] = useState<OrderListResult | null>(null);
+  const [error, setError] = useState("");
 
-type SP = Record<string, string | string[] | undefined>;
-
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const sp = await searchParams;
-  const op = await currentOperator();
-  if (!op) {
-    const qs = new URLSearchParams();
-    for (const k of ["page", "status", "q", "from"]) {
-      const v = sp[k];
-      if (typeof v === "string" && v !== "") qs.set(k, v);
-    }
-    const s = qs.toString();
-    redirect(`/login?next=${encodeURIComponent("/orders" + (s ? `?${s}` : ""))}`);
-  }
-
-  const parsed = listQuerySchema.safeParse(normalizeQuery(sp));
-  const result = parsed.success ? await listOrders(parsed.data) : null;
-  const status = parsed.success ? parsed.data.status ?? "" : "";
-  const q = parsed.success ? parsed.data.q ?? "" : "";
-  const from = parsed.success ? parsed.data.from ?? "" : "";
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    axios
+      .get(`/api/orders?${sp.toString()}`)
+      .then((r) => setData(r.data as OrderListResult))
+      .catch(() => setError("加载失败"));
+  }, []);
 
   return (
     <main>
       <h1>订单管理</h1>
-      <p>
-        {op.name}（{op.role === "admin" ? "管理员" : "只读"}）
-      </p>
-      <OrderFilters status={status} q={q} from={from} />
-      {result ? (
+      <OrderFilters status="" q="" from="" />
+      {data ? (
         <>
-          <OrderPager
-            page={result.page}
-            totalPages={result.total_pages}
-            status={status}
-            q={q}
-            from={from}
-          />
-          <OrderTable orders={result.items} />
+          <OrderPager page={data.page} totalPages={data.total_pages} />
+          <OrderTable orders={data.items} />
         </>
       ) : (
-        <p data-testid="query-error">查询参数不合法</p>
+        <p>{error || "加载中…"}</p>
       )}
     </main>
   );
