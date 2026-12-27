@@ -189,8 +189,7 @@ describe("新架构", () => {
           /\.(safeParse|parse)\s*\(/,
         );
       }
-      expect(src, `${f} 不应包含 SQL（SQL 只在 lib/repo.ts）`).not.toMatch(SQL_RE);
-      expect(src, `${f} 不应直接 import pg`).not.toMatch(PG_IMPORT_RE);
+      // SQL 与连接层的归属由 n6 统一判定，这里只看入参校验链路。
     }
   });
 
