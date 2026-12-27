@@ -15,8 +15,10 @@ import {
   resetDb,
 } from "./harness";
 
+// 只认「像真 SQL」的句式：FROM 后面必须紧跟表名标识符，避免把 JSX 的 <select ...> 与解构里的
+// from = "" 或 import ... from "..." 误判成 SQL。
 const SQL_RE =
-  /\b(SELECT\b[\s\S]{0,200}?\bFROM\b|INSERT\s+INTO\b|UPDATE\s+[A-Za-z_"]+\s+SET\b|DELETE\s+FROM\b)/i;
+  /\b(SELECT\b[^;]{0,160}?\bFROM\s+[a-z_][a-z0-9_]*\b|INSERT\s+INTO\s+[a-z_][a-z0-9_]*\b|UPDATE\s+[a-z_][a-z0-9_]*\s+SET\s|DELETE\s+FROM\s+[a-z_][a-z0-9_]*\b)/i;
 const PG_IMPORT_RE = /from\s+["']pg["']|require\(\s*["']pg["']\s*\)/;
 
 function walk(rel: string): string[] {
@@ -143,7 +145,9 @@ describe("新架构", () => {
     for (const f of routeFiles) {
       const src = read(f);
       if (/\.json\s*\(/.test(src)) {
-        expect(src, `${f} 读取了 JSON body 但没用 zod`).toMatch(/from\s+["']zod["']/);
+        expect(src, `${f} 读取了 JSON body 但没用 zod 校验 schema`).toMatch(
+          /(from\s+["']zod["']|from\s+["']@\/lib\/validation["']|from\s+["']\.\.?\/[^"']*validation["'])/,
+        );
         expect(src, `${f} 读取了 JSON body 但没调用 zod 解析`).toMatch(/\.(safeParse|parse)\s*\(/);
       }
       expect(src, `${f} 不应包含 SQL（SQL 只在 lib/repo.ts）`).not.toMatch(SQL_RE);

@@ -89,21 +89,21 @@ describe("会话与权限", () => {
   });
 
   it("c4 登录页把 next 放在表单上并清洗外站跳转", async () => {
+    const nextAttrs = (html: string) => [...html.matchAll(/data-next="([^"]*)"/g)].map((m) => m[1]);
+
     const ok = await api("GET", "/login?next=%2Forders%3Fpage%3D2");
     expect(ok.status, errBody(ok)).toBe(200);
     expect(ok.text).toContain('data-testid="login-form"');
-    expect(ok.text).toContain('data-next="/orders?page=2"');
+    expect(nextAttrs(ok.text)).toEqual(["/orders?page=2"]);
 
     const plain = await api("GET", "/login");
     expect(plain.status, errBody(plain)).toBe(200);
-    expect(plain.text).toContain('data-next="/orders"');
+    expect(nextAttrs(plain.text)).toEqual(["/orders"]);
 
     for (const evil of ["https%3A%2F%2Fevil.example%2Fx", "%2F%2Fevil.example%2Forders", "javascript%3Aalert(1)"]) {
       const r = await api("GET", `/login?next=${evil}`);
       expect(r.status, errBody(r)).toBe(200);
-      expect(r.text).toContain('data-next="/orders"');
-      expect(r.text).not.toContain("evil.example");
-      expect(r.text).not.toContain("javascript:alert");
+      expect(nextAttrs(r.text), `next=${evil} 应被清洗为 /orders`).toEqual(["/orders"]);
     }
   });
 

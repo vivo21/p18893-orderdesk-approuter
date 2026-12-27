@@ -153,11 +153,11 @@ describe("契约回归", () => {
 
   it("r4 422 含 code 与 field；重复订单号 409 CONFLICT", async () => {
     const cases: Array<{ body: unknown; field: string }> = [
-      [{}, "order_no"],
-      [{ order_no: "OD-V-0001", customer_id: "c_0001", amount_cents: -5 }, "amount_cents"],
-      [{ order_no: "OD-V-0001", customer_id: "c_0001", amount_cents: "100" }, "amount_cents"],
-      [{ order_no: "OD-V-0001", customer_id: "c_0001", amount_cents: 100, status: "NEW" }, "status"],
-      [{ order_no: "OD-V-0001", customer_id: "c_9999", amount_cents: 100 }, "customer_id"],
+      { body: {}, field: "order_no" },
+      { body: { order_no: "OD-V-0001", customer_id: "c_0001", amount_cents: -5 }, field: "amount_cents" },
+      { body: { order_no: "OD-V-0001", customer_id: "c_0001", amount_cents: "100" }, field: "amount_cents" },
+      { body: { order_no: "OD-V-0001", customer_id: "c_0001", amount_cents: 100, status: "NEW" }, field: "status" },
+      { body: { order_no: "OD-V-0001", customer_id: "c_9999", amount_cents: 100 }, field: "customer_id" },
     ];
     const beforeCount = await allVisibleOrders();
     for (const c of cases) {
