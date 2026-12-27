@@ -44,6 +44,42 @@ function exists(rel: string): boolean {
   return fs.existsSync(path.join(ROOT, rel));
 }
 
+// 收集一个模块经相对路径或 @/ 别名能静态导入到的项目内文件（深度不限，只走 app/ lib/ components/）。
+function importsOf(rel: string): string[] {
+  const src = read(rel);
+  const out: string[] = [];
+  for (const m of src.matchAll(/from\s+["']([^"']+)["']/g)) {
+    const spec = m[1];
+    let base: string | null = null;
+    if (spec.startsWith("@/")) base = spec.slice(2);
+    else if (spec.startsWith(".")) base = path.posix.normalize(path.posix.join(path.posix.dirname(rel), spec));
+    if (!base) continue;
+    for (const ext of ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]) {
+      const cand = base + ext;
+      if (exists(cand) && !cand.endsWith("/")) {
+        out.push(cand);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+function importClosure(rel: string): string[] {
+  const seen = new Set<string>([rel]);
+  const stack = [rel];
+  while (stack.length) {
+    const cur = stack.pop() as string;
+    for (const next of importsOf(cur)) {
+      if (seen.has(next)) continue;
+      if (!/^(app|lib|components)\//.test(next)) continue;
+      seen.add(next);
+      stack.push(next);
+    }
+  }
+  return [...seen];
+}
+
 let admin: { cookie: string; operator: any };
 
 beforeAll(async () => {
@@ -145,10 +181,13 @@ describe("新架构", () => {
     for (const f of routeFiles) {
       const src = read(f);
       if (/\.json\s*\(/.test(src)) {
-        expect(src, `${f} 读取了 JSON body 但没用 zod 校验 schema`).toMatch(
-          /(from\s+["']zod["']|from\s+["']@\/lib\/validation["']|from\s+["']\.\.?\/[^"']*validation["'])/,
+        // 入参校验允许写在 Route Handler 本身，也允许委托给 Server Action / 校验模块；
+        // 从该文件出发沿 import 闭包看是否有 zod schema 且确实调用了 parse / safeParse。
+        const combined = importClosure(f).map(read).join("\n");
+        expect(combined, `${f} 读取了 JSON body 但调用链里没有 zod`).toMatch(/from\s+["']zod["']/);
+        expect(combined, `${f} 读取了 JSON body 但调用链里没有调用 zod 解析`).toMatch(
+          /\.(safeParse|parse)\s*\(/,
         );
-        expect(src, `${f} 读取了 JSON body 但没调用 zod 解析`).toMatch(/\.(safeParse|parse)\s*\(/);
       }
       expect(src, `${f} 不应包含 SQL（SQL 只在 lib/repo.ts）`).not.toMatch(SQL_RE);
       expect(src, `${f} 不应直接 import pg`).not.toMatch(PG_IMPORT_RE);
