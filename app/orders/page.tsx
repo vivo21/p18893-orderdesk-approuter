@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentOperator } from "@/lib/session";
-import { listOrders } from "@/lib/repo";
+import { getOrdersCached } from "@/lib/queries";
 import { listQuerySchema, normalizeQuery } from "@/lib/validation";
 import { OrderFilters } from "@/components/OrderFilters";
 import { OrderPager } from "@/components/OrderPager";
@@ -24,7 +24,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   }
 
   const parsed = listQuerySchema.safeParse(normalizeQuery(sp));
-  const result = parsed.success ? await listOrders(parsed.data) : null;
+  const result = parsed.success ? await getOrdersCached(parsed.data) : null;
   const status = parsed.success ? parsed.data.status ?? "" : "";
   const q = parsed.success ? parsed.data.q ?? "" : "";
   const from = parsed.success ? parsed.data.from ?? "" : "";

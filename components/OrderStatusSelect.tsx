@@ -3,15 +3,12 @@
 // 失败回滚到原状态并提示「状态更新失败」。update / refresh 可注入（判分与测试用），缺省走真实接口与路由刷新。
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { updateOrderStatusAction } from "@/app/orders/actions";
 import { ORDER_STATUSES, STATUS_LABELS, type OrderStatus } from "@/lib/domain";
 
 async function defaultUpdate(orderId: number, status: OrderStatus): Promise<{ ok: boolean }> {
   try {
-    const res = await fetch(`/api/orders/${orderId}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
+    const res = await updateOrderStatusAction(orderId, { status });
     return { ok: res.ok };
   } catch {
     return { ok: false };

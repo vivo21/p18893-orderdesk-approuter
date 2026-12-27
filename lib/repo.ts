@@ -74,19 +74,26 @@ export async function listOrders(p: ListParams): Promise<OrderListResult> {
     where.push(`o.created_at >= $${params.length}::timestamptz`);
   }
   const whereSql = `WHERE ${where.join(" AND ")}`;
-  const countRows = await query<{ total: number }>(
-    `SELECT COUNT(*)::int AS total FROM orders o JOIN customers c ON c.id = o.customer_id ${whereSql}`,
-    params,
-  );
-  const total = Number(countRows[0]?.total ?? 0);
-  const rows = await query<RawRow>(
-    `SELECT ${SELECT_COLS}
+  // 一次查询带上窗口计数：COUNT(*) OVER() 与当前页同趟返回（总数不再单独往返）。
+  const rows = await query<RawRow & { total_count: number }>(
+    `SELECT ${SELECT_COLS}, COUNT(*) OVER() AS total_count
        FROM orders o JOIN customers c ON c.id = o.customer_id
        ${whereSql}
       ORDER BY o.created_at DESC, o.id DESC
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
     [...params, p.page_size, (p.page - 1) * p.page_size],
   );
+  // 空页（越界页码或筛选无结果）时窗口函数无行可带计数，补一条计数查询兜底。
+  let total: number;
+  if (rows.length > 0) {
+    total = Number(rows[0].total_count);
+  } else {
+    const countRows = await query<{ total: number }>(
+      `SELECT COUNT(*)::int AS total FROM orders o JOIN customers c ON c.id = o.customer_id ${whereSql}`,
+      params,
+    );
+    total = Number(countRows[0]?.total ?? 0);
+  }
   return {
     items: rows.map(toItem),
     page: p.page,
