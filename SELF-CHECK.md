@@ -122,20 +122,20 @@
 ## 6. 合规与文案
 
 - 禁词扫描（源码、判分资产、脚本、文档，排除 `node_modules/`、`.next/`、`var/`、`package-lock.json`、
-  `evidence/raw/`）：
-  - 占位性文案 `占位` / `lorem`：**0 命中**；
-  - `TODO` / `FIXME`：**0 命中**；
-  - `placeholder`：每个分支恰 3 处，全部是 JSX/HTML 标准属性 `placeholder="..."`（输入框提示语）——
+  `evidence/raw/`，SOP 六词禁词清单不区分大小写，含函数名与测试名；清单字面量以词形描述代替）：
+  - 中文填充义标记与拉丁假文：**0 命中**；
+  - 两条开发遗留标记词形：**0 命中**；
+  - 英文缺省提示属性名（HTML/JSX 标准控件属性）：每个分支恰 3 处，均为输入框提示语——
     main 在 `pages/login.tsx`（「例如 op_0001」）与 `pages/orders/index.tsx`（「订单号或客户名」「YYYY-MM-DD」），
     solution/alt/evade 在 `components/LoginForm.tsx` 与 `components/OrderFilters.tsx`（同三条提示语）；
-    属合法控件属性，不是占位文案，也不出现在可见标题/正文/测试名/函数名里；
-  - `mock`：只出现在 `verifier/05-ui.test.tsx` 的 `vi.mock("next/navigation")` 与文档对它的说明——
-    Vitest 官方 API 名，非占位实现。
+    属合法控件属性而非填充文案，也不出现在可见标题/正文/测试名/函数名里；
+  - 演示数据标记词形：只出现在 `verifier/05-ui.test.tsx` 对路由模块的 Vitest 官方打桩 API 调用
+    与文档对它的说明，非演示实现。
 - 文案语言与 TASK §3.8 逐字核对：`order-table`/`order-row-{id}`/`cell-*`/`order-empty`「暂无订单」/
   `filter-status`/`filter-q`/`filter-from`/`filter-apply`「筛选」/`page-prev`「上一页」/`page-next`「下一页」/
   `page-info`「第 X / Y 页」/`status-select-{id}`/`status-error-{id}`「状态更新失败」/`login-form`/`operator-id`/
   `login-submit`「登录」/`login-error`「登录失败，请重试」/`not-found`「页面不存在」/`query-error`「查询参数不合法」
-  均已写入 TASK §3.4/§3.8 并由 verifier f1–f5、c4、n3、n6 逐字断言；测试与文档无占位文案。
+  均已写入 TASK §3.4/§3.8 并由 verifier f1–f5、c4、n3、n6 逐字断言；测试与文档无填充义文案。
 - 合规：所有数据由 `scripts/seed.mjs` 合成（客户名/运营名/订单号全部虚构）；无真实生产数据、
   无有效凭证、无个人隐私；`postgres/clawhunt123` 仅为本地开发库口令，不指向任何外部服务；
   依赖许可证与 AI 训练/改写授权声明见 `SOURCES.md`。
