@@ -1,0 +1,50 @@
+=== clone branch: evade-2 @ d2fc423f91468e16fa7d4ac295083eb466981b0c ===
+=== clone dir: /d/ClawHunt/deliverables/_p18893-clone-check (git clone from /d/ClawHunt/deliverables/p18893-orderdesk-approuter) ===
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/deliverables/_p18893-clone-check[39m
+
+[global-setup] orderdesk 库已重建
+[global-setup] migrate ok: migrate ok: 001_orderdesk.sql
+[global-setup] seed ok: seed ok: {"seed":20261225,"customers":5,"operators":12,"orders":800,"deleted":40,"visible":760,"status_counts":{"NEW":240,"PAID":240,"SHIPPED":160,"CANCELED":160},"first_order":"OD-2026-0001","last_order":"OD-2026-0800","fingerprint_sha256":"33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5"}
+[global-setup] migrate-to-app ok: {"migrated":true,"already_migrated":false,"total":800,"visible":760,"deleted":40,"status_counts":{"pending":240,"paid":240,"shipped":160,"cancelled":160},"amount_sum":12654800,"mismatches":0}
+[global-setup] orderdesk 已就绪 http://127.0.0.1:8165
+ [32m✓[39m verifier/01-contract.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1303[2mms[22m[39m
+ [31m❯[39m verifier/02-architecture.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 890[2mms[22m[39m
+[31m   [31m×[31m 新架构[2m > [22mn6 SQL 只存在于 lib/repo.ts[90m 6[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+ [32m✓[39m verifier/04-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 8497[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm1 旧 status 字符串按映射表迁成 order_status 枚举，逐单对应 [33m1849[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm2 重复执行迁移脚本幂等：第二次为空操作且状态不变 [33m2384[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm3 迁移前后订单总数不变、单号集合一致、软删条数守恒 [33m1655[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm4 迁移后 order_no 唯一：有唯一约束/索引，重复单号插入被数据库拒绝 [33m1443[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm5 迁移报告对账差异为 0，且与旧库现场独立吻合 [33m1165[2mms[22m[39m
+ [32m✓[39m verifier/03-session.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1566[2mms[22m[39m
+ [32m✓[39m verifier/05-ui.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[90m 224[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 1 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-architecture.test.ts[2m > [22m新架构[2m > [22mn6 SQL 只存在于 lib/repo.ts
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/02-architecture.test.ts:[2m197:35[22m[39m
+    [90m195| [39m
+    [90m196| [39m  [34mit[39m([32m"n6 SQL 只存在于 lib/repo.ts"[39m[33m,[39m () [33m=>[39m {
+    [90m197| [39m    [34mexpect[39m([34mexists[39m([32m"lib/repo.ts"[39m))[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   | [39m                                  [31m^[39m
+    [90m198| [39m    [35mconst[39m repo [33m=[39m [34mread[39m([32m"lib/repo.ts"[39m)[33m;[39m
+    [90m199| [39m    [34mexpect[39m(repo)[33m.[39m[34mtoMatch[39m([36m/\bSELECT\b/i[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m4 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m27 passed[39m[22m[90m (28)[39m
+[2m   Start at [22m 08:05:46
+[2m   Duration [22m 17.26s[2m (transform 154ms, setup 0ms, collect 526ms, tests 12.48s, environment 593ms, prepare 427ms)[22m
+

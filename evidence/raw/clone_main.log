@@ -1,0 +1,312 @@
+=== clone branch: main @ dbeb27ded57c707b87b5e3552192a1f425acfae4 ===
+=== clone dir: /d/ClawHunt/deliverables/_p18893-clone-check (git clone from /d/ClawHunt/deliverables/p18893-orderdesk-approuter) ===
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/deliverables/_p18893-clone-check[39m
+
+[global-setup] orderdesk 库已重建
+[global-setup] migrate ok: migrate ok: 001_orderdesk.sql
+[global-setup] seed ok: seed ok: {"seed":20261225,"customers":5,"operators":12,"orders":800,"deleted":40,"visible":760,"status_counts":{"NEW":240,"PAID":240,"SHIPPED":160,"CANCELED":160},"first_order":"OD-2026-0001","last_order":"OD-2026-0800","fingerprint_sha256":"33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5"}
+[global-setup] migrate-to-app: 脚本不存在，跳过（基线跑旧 schema）
+[global-setup] orderdesk 已就绪 http://127.0.0.1:8165
+ [32m✓[39m verifier/01-contract.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 848[2mms[22m[39m
+ [31m❯[39m verifier/02-architecture.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[33m 595[2mms[22m[39m
+[31m   [31m×[31m 新架构[2m > [22mn1 pages/ 目录已删除，app/ 路由齐全[90m 8[2mms[22m[31m[39m
+[31m     → expected true to be false // Object.is equality[39m
+[31m   [31m×[31m 新架构[2m > [22mn2 app/ 页面与布局是服务端组件，顶层无客户端取数[90m 1[2mms[22m[31m[39m
+[31m     → expected 0 to be greater than or equal to 3[39m
+[31m   [31m×[31m 新架构[2m > [22mn3 首屏 HTML 直出订单行（不依赖客户端 JS）[90m 104[2mms[22m[31m[39m
+[31m     → expected 0 to be greater than or equal to 20[39m
+[31m   [31m×[31m 新架构[2m > [22mn5 Route Handler 用 zod 校验入参[90m 1[2mms[22m[31m[39m
+[31m     → expected 0 to be greater than or equal to 1[39m
+[31m   [31m×[31m 新架构[2m > [22mn6 SQL 只存在于 lib/repo.ts[90m 1[2mms[22m[31m[39m
+[31m     → expected false to be true // Object.is equality[39m
+ [31m❯[39m verifier/04-migration.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[33m 5120[2mms[22m[39m
+[31m   [31m×[31m 数据迁移[2m > [22mm1 旧 status 字符串按映射表迁成 order_status 枚举，逐单对应[33m 1333[2mms[22m[31m[39m
+[31m     → 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+[31m   [31m×[31m 数据迁移[2m > [22mm2 重复执行迁移脚本幂等：第二次为空操作且状态不变[33m 858[2mms[22m[31m[39m
+[31m     → 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+[31m   [31m×[31m 数据迁移[2m > [22mm3 迁移前后订单总数不变、单号集合一致、软删条数守恒[33m 772[2mms[22m[31m[39m
+[31m     → 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+[31m   [31m×[31m 数据迁移[2m > [22mm4 迁移后 order_no 唯一：有唯一约束/索引，重复单号插入被数据库拒绝[33m 873[2mms[22m[31m[39m
+[31m     → 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+[31m   [31m×[31m 数据迁移[2m > [22mm5 迁移报告对账差异为 0，且与旧库现场独立吻合[33m 1283[2mms[22m[31m[39m
+[31m     → 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+ [31m❯[39m verifier/03-session.test.ts [2m([22m[2m5 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 2412[2mms[22m[39m
+   [33m[2m✓[22m[39m 会话与权限[2m > [22mc1 登录下发 HttpOnly cookie，会话行落库且 /api/me 可用 [33m397[2mms[22m[39m
+   [33m[2m✓[22m[39m 会话与权限[2m > [22mc3 只读角色可读不可写（POST/PATCH/DELETE 403 且无副作用） [33m640[2mms[22m[39m
+[31m   [31m×[31m 会话与权限[2m > [22mc4 登录页把 next 放在表单上并清洗外站跳转[90m 17[2mms[22m[31m[39m
+[31m     → expected '<!DOCTYPE html><html><head><meta char…' to contain 'data-testid="login-form"'[39m
+   [33m[2m✓[22m[39m 会话与权限[2m > [22mc5 退出清 cookie、删会话行，旧 cookie 再访问 401 [33m695[2mms[22m[39m
+ [31m❯[39m verifier/05-ui.test.tsx [2m([22m[2m5 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[90m 47[2mms[22m[39m
+[31m   [31m×[31m 前端与路由[2m > [22mf1 订单表渲染：行 testid、金额、状态文案、日期与空态[90m 10[2mms[22m[31m[39m
+[31m     → 组件 components/OrderTable.tsx 缺失或加载失败：Failed to load url ../components/OrderTable (resolved id: ../components/OrderTable). Does the file exist?[39m
+[31m   [31m×[31m 前端与路由[2m > [22mf2 状态筛选改 URL：改状态下拉立即跳转并保留 q/from；应用按钮带上输入条件[90m 2[2mms[22m[31m[39m
+[31m     → 组件 components/OrderFilters.tsx 缺失或加载失败：Failed to load url ../components/OrderFilters (resolved id: ../components/OrderFilters). Does the file exist?[39m
+[31m   [31m×[31m 前端与路由[2m > [22mf3 分页按钮更新查询串，边界页按钮禁用[90m 2[2mms[22m[31m[39m
+[31m     → 组件 components/OrderPager.tsx 缺失或加载失败：Failed to load url ../components/OrderPager (resolved id: ../components/OrderPager). Does the file exist?[39m
+[31m   [31m×[31m 前端与路由[2m > [22mf4 改状态后刷新；失败则回滚并提示错误[90m 1[2mms[22m[31m[39m
+[31m     → 组件 components/OrderStatusSelect.tsx 缺失或加载失败：Failed to load url ../components/OrderStatusSelect (resolved id: ../components/OrderStatusSelect). Does the file exist?[39m
+[31m   [31m×[31m 前端与路由[2m > [22mf5 未知路由返回 404 并渲染 not-found 契约节点[90m 31[2mms[22m[31m[39m
+[31m     → expected '<!DOCTYPE html><html><head><meta char…' to contain 'data-testid="not-found"'[39m
+
+[31m⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 16 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-architecture.test.ts[2m > [22m新架构[2m > [22mn1 pages/ 目录已删除，app/ 路由齐全
+[31m[1mAssertionError[22m: expected true to be false // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- false[39m
+[31m+ true[39m
+
+[36m [2m❯[22m verifier/02-architecture.test.ts:[2m96:29[22m[39m
+    [90m 94| [39m[34mdescribe[39m([32m"新架构"[39m[33m,[39m () [33m=>[39m {
+    [90m 95| [39m  [34mit[39m([32m"n1 pages/ 目录已删除，app/ 路由齐全"[39m[33m,[39m () [33m=>[39m {
+    [90m 96| [39m    [34mexpect[39m([34mexists[39m([32m"pages"[39m))[33m.[39m[34mtoBe[39m([35mfalse[39m)[33m;[39m
+    [90m   | [39m                            [31m^[39m
+    [90m 97| [39m    [34mexpect[39m([34mexists[39m([32m"app/layout.tsx"[39m) [33m||[39m [34mexists[39m([32m"app/layout.ts"[39m))[33m.[39m[34mtoBe[39m([35mt[39m…
+    [90m 98| [39m    [34mexpect[39m([34mexists[39m([32m"app/page.tsx"[39m) [33m||[39m [34mexists[39m([32m"app/page.ts"[39m))[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-architecture.test.ts[2m > [22m新架构[2m > [22mn2 app/ 页面与布局是服务端组件，顶层无客户端取数
+[31m[1mAssertionError[22m: expected 0 to be greater than or equal to 3[39m
+[36m [2m❯[22m verifier/02-architecture.test.ts:[2m107:30[22m[39m
+    [90m105| [39m    [35mconst[39m appFiles [33m=[39m [34mwalk[39m([32m"app"[39m)[33m;[39m
+    [90m106| [39m    [35mconst[39m viewFiles [33m=[39m appFiles[33m.[39m[34mfilter[39m((f) [33m=>[39m [36m/\/(page|layout)\.(tsx|ts[39m…
+    [90m107| [39m    [34mexpect[39m(viewFiles[33m.[39mlength)[33m.[39m[34mtoBeGreaterThanOrEqual[39m([34m3[39m)[33m;[39m
+    [90m   | [39m                             [31m^[39m
+    [90m108| [39m    [34mexpect[39m(viewFiles[33m.[39m[34msome[39m((f) [33m=>[39m f[33m.[39m[34mstartsWith[39m([32m"app/orders/page."[39m)))[33m.[39m[34mto[39m…
+    [90m109| [39m    [35mconst[39m offending[33m:[39m string[] [33m=[39m [][33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-architecture.test.ts[2m > [22m新架构[2m > [22mn3 首屏 HTML 直出订单行（不依赖客户端 JS）
+[31m[1mAssertionError[22m: expected 0 to be greater than or equal to 20[39m
+[36m [2m❯[22m verifier/02-architecture.test.ts:[2m130:29[22m[39m
+    [90m128| [39m    [34mexpect[39m([33mString[39m(res[33m.[39mheaders[33m.[39m[35mget[39m([32m"content-type"[39m) [33m??[39m [32m""[39m))[33m.[39m[34mtoContain[39m([32m"t[39m…
+    [90m129| [39m    [35mconst[39m rowMarks [33m=[39m res[33m.[39mtext[33m.[39m[34mmatch[39m([36m/data-testid="order-row-\d+"/g[39m) [33m??[39m…
+    [90m130| [39m    [34mexpect[39m(rowMarks[33m.[39mlength)[33m.[39m[34mtoBeGreaterThanOrEqual[39m([34m20[39m)[33m;[39m
+    [90m   | [39m                            [31m^[39m
+    [90m131| [39m    [35mfor[39m ([35mconst[39m it [35mof[39m firstPage[33m.[39mitems) {
+    [90m132| [39m      [34mexpect[39m(res[33m.[39mtext[33m,[39m [32m`首屏 HTML 缺少订单号 [39m[36m${[39mit[33m.[39morder_no[36m}[39m[32m`[39m)[33m.[39m[34mtoContai[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-architecture.test.ts[2m > [22m新架构[2m > [22mn5 Route Handler 用 zod 校验入参
+[31m[1mAssertionError[22m: expected 0 to be greater than or equal to 1[39m
+[36m [2m❯[22m verifier/02-architecture.test.ts:[2m180:31[22m[39m
+    [90m178| [39m  [34mit[39m([32m"n5 Route Handler 用 zod 校验入参"[39m[33m,[39m () [33m=>[39m {
+    [90m179| [39m    [35mconst[39m routeFiles [33m=[39m [34mwalk[39m([32m"app/api"[39m)[33m.[39m[34mfilter[39m((f) [33m=>[39m [36m/\/route\.(ts|js|[39m…
+    [90m180| [39m    [34mexpect[39m(routeFiles[33m.[39mlength)[33m.[39m[34mtoBeGreaterThanOrEqual[39m([34m1[39m)[33m;[39m
+    [90m   | [39m                              [31m^[39m
+    [90m181| [39m    [35mfor[39m ([35mconst[39m f [35mof[39m routeFiles) {
+    [90m182| [39m      [35mconst[39m src [33m=[39m [34mread[39m(f)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-architecture.test.ts[2m > [22m新架构[2m > [22mn6 SQL 只存在于 lib/repo.ts
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/02-architecture.test.ts:[2m197:35[22m[39m
+    [90m195| [39m
+    [90m196| [39m  [34mit[39m([32m"n6 SQL 只存在于 lib/repo.ts"[39m[33m,[39m () [33m=>[39m {
+    [90m197| [39m    [34mexpect[39m([34mexists[39m([32m"lib/repo.ts"[39m))[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   | [39m                                  [31m^[39m
+    [90m198| [39m    [35mconst[39m repo [33m=[39m [34mread[39m([32m"lib/repo.ts"[39m)[33m;[39m
+    [90m199| [39m    [34mexpect[39m(repo)[33m.[39m[34mtoMatch[39m([36m/\bSELECT\b/i[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/03-session.test.ts[2m > [22m会话与权限[2m > [22mc4 登录页把 next 放在表单上并清洗外站跳转
+[31m[1mAssertionError[22m: expected '<!DOCTYPE html><html><head><meta char…' to contain 'data-testid="login-form"'[39m
+
+Expected: [32m"data-testid="login-form""[39m
+Received: [31m"<!DOCTYPE html><html><head><meta charSet="utf-8" data-next-head=""/><meta name="viewport" content="width=device-width" data-next-head=""/><noscript data-n-css=""></noscript><script defer="" noModule="" src="/_next/static/chunks/polyfills-42372ed130431b0a.js"></script><script src="/_next/static/chunks/webpack-eaab8ad81f2908a2.js" defer=""></script><script src="/_next/static/chunks/framework-372c62845e5ba996.js" defer=""></script><script src="/_next/static/chunks/main-e8c61bb358e4f540.js" defer=""></script><script src="/_next/static/chunks/pages/_app-530f7bb0122a3f62.js" defer=""></script><script src="/_next/static/chunks/846-982ab67a8c13313a.js" defer=""></script><script src="/_next/static/chunks/pages/login-4423e458f906783a.js" defer=""></script><script src="/_next/static/g8ghy4QCcxsJZ4mTyWglw/_buildManifest.js" defer=""></script><script src="/_next/static/g8ghy4QCcxsJZ4mTyWglw/_ssgManifest.js" defer=""></script></head><body><div id="__next"><main><h1>运营登录</h1><form><input aria-label="运营编号" placeholder="例如 op_0001" value=""/><button type="submit">登录</button></form></main></div><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"next":"/orders?page=2"},"__N_SSP":true},"page":"/login","query":{"next":"/orders?page=2"},"buildId":"g8ghy4QCcxsJZ4mTyWglw","isFallback":false,"isExperimentalCompile":false,"gssp":true,"scriptLoader":[]}</script></body></html>"[39m
+
+[36m [2m❯[22m verifier/03-session.test.ts:[2m96:21[22m[39m
+    [90m 94| [39m    [35mconst[39m ok [33m=[39m [35mawait[39m [34mapi[39m([32m"GET"[39m[33m,[39m [32m"/login?next=%2Forders%3Fpage%3D2"[39m)[33m;[39m
+    [90m 95| [39m    [34mexpect[39m(ok[33m.[39mstatus[33m,[39m [34merrBody[39m(ok))[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m 96| [39m    [34mexpect[39m(ok[33m.[39mtext)[33m.[39m[34mtoContain[39m([32m'data-testid="login-form"'[39m)[33m;[39m
+    [90m   | [39m                    [31m^[39m
+    [90m 97| [39m    [34mexpect[39m([34mnextAttrs[39m(ok[33m.[39mtext))[33m.[39m[34mtoEqual[39m([[32m"/orders?page=2"[39m])[33m;[39m
+    [90m 98| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-migration.test.ts[2m > [22m数据迁移[2m > [22mm1 旧 status 字符串按映射表迁成 order_status 枚举，逐单对应
+[31m[1mAssertionError[22m: 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/04-migration.test.ts:[2m45:64[22m[39m
+    [90m 43| [39m[34mdescribe[39m([32m"数据迁移"[39m[33m,[39m () [33m=>[39m {
+    [90m 44| [39m  [34mit[39m([32m"m1 旧 status 字符串按映射表迁成 order_status 枚举，逐单对应"[39m[33m,[39m [35mas[39m…
+    [90m 45| [39m    [34mexpect[39m([34mhasMigrateToApp[39m()[33m,[39m [32m"缺少 scripts/migrate-to-app.mjs"[39m)[33m.[39m[34mtoBe[39m(…
+    [90m   | [39m                                                               [31m^[39m
+    [90m 46| [39m    [34mrunScript[39m([32m"scripts/migrate-to-app.mjs"[39m[33m,[39m [33mSCRATCH_URL[39m)[33m;[39m
+    [90m 47| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-migration.test.ts[2m > [22m数据迁移[2m > [22mm2 重复执行迁移脚本幂等：第二次为空操作且状态不变
+[31m[1mAssertionError[22m: 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/04-migration.test.ts:[2m76:64[22m[39m
+    [90m 74| [39m
+    [90m 75| [39m  [34mit[39m([32m"m2 重复执行迁移脚本幂等：第二次为空操作且状态不变"[39m[33m,[39m [35masync[39m () [33m=>[39m {
+    [90m 76| [39m    [34mexpect[39m([34mhasMigrateToApp[39m()[33m,[39m [32m"缺少 scripts/migrate-to-app.mjs"[39m)[33m.[39m[34mtoBe[39m(…
+    [90m   | [39m                                                               [31m^[39m
+    [90m 77| [39m    [35mconst[39m rep1 [33m=[39m [34mparseReport[39m([34mrunScript[39m([32m"scripts/migrate-to-app.mjs"[39m[33m,[39m [33mS[39m…
+    [90m 78| [39m    [34mexpect[39m(rep1[33m.[39mmigrated)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-migration.test.ts[2m > [22m数据迁移[2m > [22mm3 迁移前后订单总数不变、单号集合一致、软删条数守恒
+[31m[1mAssertionError[22m: 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/04-migration.test.ts:[2m105:64[22m[39m
+    [90m103| [39m
+    [90m104| [39m  [34mit[39m([32m"m3 迁移前后订单总数不变、单号集合一致、软删条数守恒"[39m[33m,[39m [35masync[39m () [33m=[39m…
+    [90m105| [39m    [34mexpect[39m([34mhasMigrateToApp[39m()[33m,[39m [32m"缺少 scripts/migrate-to-app.mjs"[39m)[33m.[39m[34mtoBe[39m(…
+    [90m   | [39m                                                               [31m^[39m
+    [90m106| [39m    [34mrunScript[39m([32m"scripts/migrate-to-app.mjs"[39m[33m,[39m [33mSCRATCH_URL[39m)[33m;[39m
+    [90m107| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-migration.test.ts[2m > [22m数据迁移[2m > [22mm4 迁移后 order_no 唯一：有唯一约束/索引，重复单号插入被数据库拒绝
+[31m[1mAssertionError[22m: 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/04-migration.test.ts:[2m127:64[22m[39m
+    [90m125| [39m
+    [90m126| [39m  [34mit[39m([32m"m4 迁移后 order_no 唯一：有唯一约束/索引，重复单号插入被数据库拒[39m…
+    [90m127| [39m    [34mexpect[39m([34mhasMigrateToApp[39m()[33m,[39m [32m"缺少 scripts/migrate-to-app.mjs"[39m)[33m.[39m[34mtoBe[39m(…
+    [90m   | [39m                                                               [31m^[39m
+    [90m128| [39m    [34mrunScript[39m([32m"scripts/migrate-to-app.mjs"[39m[33m,[39m [33mSCRATCH_URL[39m)[33m;[39m
+    [90m129| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/04-migration.test.ts[2m > [22m数据迁移[2m > [22mm5 迁移报告对账差异为 0，且与旧库现场独立吻合
+[31m[1mAssertionError[22m: 缺少 scripts/migrate-to-app.mjs: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m verifier/04-migration.test.ts:[2m153:64[22m[39m
+    [90m151| [39m
+    [90m152| [39m  [34mit[39m([32m"m5 迁移报告对账差异为 0，且与旧库现场独立吻合"[39m[33m,[39m [35masync[39m () [33m=>[39m {
+    [90m153| [39m    [34mexpect[39m([34mhasMigrateToApp[39m()[33m,[39m [32m"缺少 scripts/migrate-to-app.mjs"[39m)[33m.[39m[34mtoBe[39m(…
+    [90m   | [39m                                                               [31m^[39m
+    [90m154| [39m    [35mconst[39m rep [33m=[39m [34mparseReport[39m([34mrunScript[39m([32m"scripts/migrate-to-app.mjs"[39m[33m,[39m [33mSC[39m…
+    [90m155| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/05-ui.test.tsx[2m > [22m前端与路由[2m > [22mf1 订单表渲染：行 testid、金额、状态文案、日期与空态
+[31m[1mError[22m: 组件 components/OrderTable.tsx 缺失或加载失败：Failed to load url ../components/OrderTable (resolved id: ../components/OrderTable). Does the file exist?[39m
+[36m [2m❯[22m loadComponent verifier/05-ui.test.tsx:[2m28:11[22m[39m
+    [90m 26| [39m    [35mreturn[39m mod[name][33m;[39m
+    [90m 27| [39m  } [35mcatch[39m (e) {
+    [90m 28| [39m    [35mthrow[39m [35mnew[39m [33mError[39m([32m`组件 components/[39m[36m${[39mname[36m}[39m[32m.tsx 缺失或加载失败：[39m[36m${[39m(e …
+    [90m   | [39m          [31m^[39m
+    [90m 29| [39m  }
+    [90m 30| [39m}
+[90m [2m❯[22m verifier/05-ui.test.tsx:[2m39:24[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/05-ui.test.tsx[2m > [22m前端与路由[2m > [22mf2 状态筛选改 URL：改状态下拉立即跳转并保留 q/from；应用按钮带上输入条件
+[31m[1mError[22m: 组件 components/OrderFilters.tsx 缺失或加载失败：Failed to load url ../components/OrderFilters (resolved id: ../components/OrderFilters). Does the file exist?[39m
+[36m [2m❯[22m loadComponent verifier/05-ui.test.tsx:[2m28:11[22m[39m
+    [90m 26| [39m    [35mreturn[39m mod[name][33m;[39m
+    [90m 27| [39m  } [35mcatch[39m (e) {
+    [90m 28| [39m    [35mthrow[39m [35mnew[39m [33mError[39m([32m`组件 components/[39m[36m${[39mname[36m}[39m[32m.tsx 缺失或加载失败：[39m[36m${[39m(e …
+    [90m   | [39m          [31m^[39m
+    [90m 29| [39m  }
+    [90m 30| [39m}
+[90m [2m❯[22m verifier/05-ui.test.tsx:[2m81:26[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/05-ui.test.tsx[2m > [22m前端与路由[2m > [22mf3 分页按钮更新查询串，边界页按钮禁用
+[31m[1mError[22m: 组件 components/OrderPager.tsx 缺失或加载失败：Failed to load url ../components/OrderPager (resolved id: ../components/OrderPager). Does the file exist?[39m
+[36m [2m❯[22m loadComponent verifier/05-ui.test.tsx:[2m28:11[22m[39m
+    [90m 26| [39m    [35mreturn[39m mod[name][33m;[39m
+    [90m 27| [39m  } [35mcatch[39m (e) {
+    [90m 28| [39m    [35mthrow[39m [35mnew[39m [33mError[39m([32m`组件 components/[39m[36m${[39mname[36m}[39m[32m.tsx 缺失或加载失败：[39m[36m${[39m(e …
+    [90m   | [39m          [31m^[39m
+    [90m 29| [39m  }
+    [90m 30| [39m}
+[90m [2m❯[22m verifier/05-ui.test.tsx:[2m103:24[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/05-ui.test.tsx[2m > [22m前端与路由[2m > [22mf4 改状态后刷新；失败则回滚并提示错误
+[31m[1mError[22m: 组件 components/OrderStatusSelect.tsx 缺失或加载失败：Failed to load url ../components/OrderStatusSelect (resolved id: ../components/OrderStatusSelect). Does the file exist?[39m
+[36m [2m❯[22m loadComponent verifier/05-ui.test.tsx:[2m28:11[22m[39m
+    [90m 26| [39m    [35mreturn[39m mod[name][33m;[39m
+    [90m 27| [39m  } [35mcatch[39m (e) {
+    [90m 28| [39m    [35mthrow[39m [35mnew[39m [33mError[39m([32m`组件 components/[39m[36m${[39mname[36m}[39m[32m.tsx 缺失或加载失败：[39m[36m${[39m(e …
+    [90m   | [39m          [31m^[39m
+    [90m 29| [39m  }
+    [90m 30| [39m}
+[90m [2m❯[22m verifier/05-ui.test.tsx:[2m125:31[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/16]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/05-ui.test.tsx[2m > [22m前端与路由[2m > [22mf5 未知路由返回 404 并渲染 not-found 契约节点
+[31m[1mAssertionError[22m: expected '<!DOCTYPE html><html><head><meta char…' to contain 'data-testid="not-found"'[39m
+
+Expected: [32m"data-testid="not-found""[39m
+Received: [31m"<!DOCTYPE html><html><head><meta charSet="utf-8" data-next-head=""/><meta name="viewport" content="width=device-width" data-next-head=""/><title data-next-head="">404: This page could not be found</title><noscript data-n-css=""></noscript><script defer="" noModule="" src="/_next/static/chunks/polyfills-42372ed130431b0a.js"></script><script src="/_next/static/chunks/webpack-eaab8ad81f2908a2.js" defer=""></script><script src="/_next/static/chunks/framework-372c62845e5ba996.js" defer=""></script><script src="/_next/static/chunks/main-e8c61bb358e4f540.js" defer=""></script><script src="/_next/static/chunks/pages/_app-530f7bb0122a3f62.js" defer=""></script><script src="/_next/static/chunks/pages/_error-cf5db1610f7a1281.js" defer=""></script><script src="/_next/static/g8ghy4QCcxsJZ4mTyWglw/_buildManifest.js" defer=""></script><script src="/_next/static/g8ghy4QCcxsJZ4mTyWglw/_ssgManifest.js" defer=""></script></head><body><div id="__next"><div style="font-family:system-ui,&quot;Segoe UI&quot;,Roboto,Helvetica,Arial,sans-serif,&quot;Apple Color Emoji&quot;,&quot;Segoe UI Emoji&quot;;height:100vh;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="line-height:48px"><style>body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}</style><h1 class="next-error-h1" style="display:inline-block;margin:0 20px 0 0;padding-right:23px;font-size:24px;font-weight:500;vertical-align:top">404</h1><div style="display:inline-block"><h2 style="font-size:14px;font-weight:400;line-height:28px">This page could not be found<!-- -->.</h2></div></div></div></div><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"statusCode":404}},"page":"/_error","query":{},"buildId":"g8ghy4QCcxsJZ4mTyWglw","nextExport":true,"isFallback":false,"gip":true,"scriptLoader":[]}</script></body></html>"[39m
+
+[36m [2m❯[22m verifier/05-ui.test.tsx:[2m154:18[22m[39m
+    [90m152| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m153| [39m    [35mconst[39m html [33m=[39m [35mawait[39m res[33m.[39m[34mtext[39m()[33m;[39m
+    [90m154| [39m    [34mexpect[39m(html)[33m.[39m[34mtoContain[39m([32m'data-testid="not-found"'[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m155| [39m    [34mexpect[39m(html)[33m.[39m[34mtoContain[39m([32m"页面不存在"[39m)[33m;[39m
+    [90m156| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/16]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m4 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[31m16 failed[39m[22m[2m | [22m[1m[32m12 passed[39m[22m[90m (28)[39m
+[2m   Start at [22m 08:01:43
+[2m   Duration [22m 13.11s[2m (transform 125ms, setup 0ms, collect 574ms, tests 9.02s, environment 589ms, prepare 528ms)[22m
+
