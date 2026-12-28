@@ -75,8 +75,9 @@
 - 判分资产（`verifier/` 8 + `scripts/migrate.js` + `scripts/seed.mjs`，共 10 文件）六分支逐字节一致：
   按路径排序，每个文件更新 `sha256(path) || 0x00 || sha256(内容)`，聚合 sha256 =
   `6aa0603b34880a1e2ec1b3c36aee4aa214e5d8b851d18f2f936817bd8241beb5`（本文件 §5 口径同 EVIDENCE §11）。
-- 共享层 57 文件六分支同 blob：代码/配置 14 + verifier 8 + 文档 6 + 补丁 5 + `evidence/raw` 24
-  （18 份台账日志 + 6 份克隆日志）；分支自有 37 文件逐文件 git blob 表见 EVIDENCE §11。
+- 共享层 57 文件（MANIFEST 列出的全部项，加 MANIFEST 自身共 58 个共享 tracked 文件）六分支同 blob：
+  代码/配置 14 + verifier 8 + 文档 6 + 补丁 5 + `evidence/raw` 24（18 份台账日志 + 6 份克隆日志）+ MANIFEST；
+  分支自有 37 文件逐文件 git blob 表见 EVIDENCE §11。
 - `.gitattributes` 设 `* -text`，blob = 磁盘原始字节，Windows CRLF 不参与转换。
 - seed 固定 SEED=20261225，两次装载 stdout 逐字节一致，指纹
   `33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5`（EVIDENCE §6）。
