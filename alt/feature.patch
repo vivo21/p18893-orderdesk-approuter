@@ -1,0 +1,1783 @@
+diff --git a/app/api/health/route.ts b/app/api/health/route.ts
+new file mode 100644
+index 0000000..72c863c
+--- /dev/null
++++ b/app/api/health/route.ts
+@@ -0,0 +1,5 @@
++import { jsonOk } from "@/lib/http";
++
++export async function GET() {
++  return jsonOk({ ok: true });
++}
+diff --git a/app/api/login/route.ts b/app/api/login/route.ts
+new file mode 100644
+index 0000000..7f6f715
+--- /dev/null
++++ b/app/api/login/route.ts
+@@ -0,0 +1,32 @@
++import { SESSION_COOKIE } from "@/lib/domain";
++import { jsonError, jsonOk } from "@/lib/http";
++import { createSession, getOperatorById } from "@/lib/repo";
++import { loginSchema } from "@/lib/validation";
++import { randomBytes } from "node:crypto";
++
++export async function POST(req: Request) {
++  let body: unknown = null;
++  try {
++    body = await req.json();
++  } catch {
++    body = null;
++  }
++  const parsed = loginSchema.safeParse(body ?? {});
++  if (!parsed.success) {
++    return jsonError(422, "VALIDATION", "operator_id 非法", "operator_id");
++  }
++  const op = await getOperatorById(parsed.data.operator_id);
++  if (!op) {
++    return jsonError(404, "NOT_FOUND", "运营不存在");
++  }
++  const sid = `sess_${randomBytes(10).toString("hex")}`;
++  await createSession(sid, op.id);
++  const res = jsonOk({ operator: { id: op.id, name: op.name, role: op.role } });
++  res.cookies.set(SESSION_COOKIE, sid, {
++    httpOnly: true,
++    sameSite: "lax",
++    path: "/",
++    maxAge: 604800,
++  });
++  return res;
++}
+diff --git a/app/api/logout/route.ts b/app/api/logout/route.ts
+new file mode 100644
+index 0000000..2b28ec5
+--- /dev/null
++++ b/app/api/logout/route.ts
+@@ -0,0 +1,18 @@
++import { cookies } from "next/headers";
++import { SESSION_COOKIE } from "@/lib/domain";
++import { jsonOk } from "@/lib/http";
++import { deleteSession } from "@/lib/repo";
++
++export async function POST() {
++  const store = await cookies();
++  const sid = store.get(SESSION_COOKIE)?.value;
++  if (sid) await deleteSession(sid);
++  const res = jsonOk({ ok: true });
++  res.cookies.set(SESSION_COOKIE, "", {
++    httpOnly: true,
++    sameSite: "lax",
++    path: "/",
++    maxAge: 0,
++  });
++  return res;
++}
+diff --git a/app/api/me/route.ts b/app/api/me/route.ts
+new file mode 100644
+index 0000000..5ea5d6f
+--- /dev/null
++++ b/app/api/me/route.ts
+@@ -0,0 +1,8 @@
++import { jsonError, jsonOk } from "@/lib/http";
++import { currentOperator } from "@/lib/session";
++
++export async function GET() {
++  const op = await currentOperator();
++  if (!op) return jsonError(401, "UNAUTHENTICATED", "请先登录");
++  return jsonOk({ operator: { id: op.id, name: op.name, role: op.role } });
++}
+diff --git a/app/api/orders/[id]/route.ts b/app/api/orders/[id]/route.ts
+new file mode 100644
+index 0000000..e5aef86
+--- /dev/null
++++ b/app/api/orders/[id]/route.ts
+@@ -0,0 +1,50 @@
++import { jsonError, jsonOk } from "@/lib/http";
++import { getOrder } from "@/lib/repo";
++import { currentOperator } from "@/lib/session";
++import { deleteOrderAction, updateOrderStatusAction } from "@/app/orders/actions";
++
++type Ctx = { params: Promise<{ id: string }> };
++
++function parseId(raw: string): number | null {
++  if (!/^\d+$/.test(raw)) return null;
++  const n = Number(raw);
++  return Number.isSafeInteger(n) && n > 0 ? n : null;
++}
++
++export async function GET(_req: Request, ctx: Ctx) {
++  const op = await currentOperator();
++  if (!op) return jsonError(401, "UNAUTHENTICATED", "请先登录");
++  const id = parseId((await ctx.params).id);
++  if (id === null) return jsonError(404, "NOT_FOUND", "订单不存在");
++  const order = await getOrder(id);
++  if (!order) return jsonError(404, "NOT_FOUND", "订单不存在");
++  return jsonOk({ order });
++}
++
++export async function PATCH(req: Request, ctx: Ctx) {
++  const op = await currentOperator();
++  if (!op) return jsonError(401, "UNAUTHENTICATED", "请先登录");
++  if (op.role !== "admin") return jsonError(403, "FORBIDDEN", "只读运营不能改单");
++  const id = parseId((await ctx.params).id);
++  if (id === null) return jsonError(404, "NOT_FOUND", "订单不存在");
++  let body: unknown = null;
++  try {
++    body = await req.json();
++  } catch {
++    body = null;
++  }
++  const result = await updateOrderStatusAction(id, body);
++  if (!result.ok) return jsonError(result.status, result.code, result.message, result.field);
++  return jsonOk(result.data);
++}
++
++export async function DELETE(_req: Request, ctx: Ctx) {
++  const op = await currentOperator();
++  if (!op) return jsonError(401, "UNAUTHENTICATED", "请先登录");
++  if (op.role !== "admin") return jsonError(403, "FORBIDDEN", "只读运营不能删单");
++  const id = parseId((await ctx.params).id);
++  if (id === null) return jsonError(404, "NOT_FOUND", "订单不存在");
++  const result = await deleteOrderAction(id);
++  if (!result.ok) return jsonError(result.status, result.code, result.message, result.field);
++  return jsonOk(result.data);
++}
+diff --git a/app/api/orders/route.ts b/app/api/orders/route.ts
+new file mode 100644
+index 0000000..03273e2
+--- /dev/null
++++ b/app/api/orders/route.ts
+@@ -0,0 +1,33 @@
++import { jsonError, jsonOk } from "@/lib/http";
++import { listOrders } from "@/lib/repo";
++import { currentOperator } from "@/lib/session";
++import { firstIssueField, listQuerySchema, normalizeQuery } from "@/lib/validation";
++import { createOrderAction } from "@/app/orders/actions";
++
++export async function GET(req: Request) {
++  const op = await currentOperator();
++  if (!op) return jsonError(401, "UNAUTHENTICATED", "请先登录");
++  const url = new URL(req.url);
++  const raw: Record<string, string> = {};
++  for (const [k, v] of url.searchParams.entries()) {
++    if (!(k in raw)) raw[k] = v;
++  }
++  const parsed = listQuerySchema.safeParse(normalizeQuery(raw));
++  if (!parsed.success) {
++    return jsonError(422, "VALIDATION", "查询参数非法", firstIssueField(parsed.error));
++  }
++  const data = await listOrders(parsed.data);
++  return jsonOk(data);
++}
++
++export async function POST(req: Request) {
++  let body: unknown = null;
++  try {
++    body = await req.json();
++  } catch {
++    body = null;
++  }
++  const result = await createOrderAction(body);
++  if (!result.ok) return jsonError(result.status, result.code, result.message, result.field);
++  return jsonOk(result.data, 201);
++}
+diff --git a/app/layout.tsx b/app/layout.tsx
+new file mode 100644
+index 0000000..d9a4dbe
+--- /dev/null
++++ b/app/layout.tsx
+@@ -0,0 +1,14 @@
++import type { ReactNode } from "react";
++
++export const metadata = {
++  title: "orderdesk 订单后台",
++  description: "运营订单管理（App Router 版）",
++};
++
++export default function RootLayout({ children }: { children: ReactNode }) {
++  return (
++    <html lang="zh-CN">
++      <body>{children}</body>
++    </html>
++  );
++}
+diff --git a/app/login/page.tsx b/app/login/page.tsx
+new file mode 100644
+index 0000000..8d63285
+--- /dev/null
++++ b/app/login/page.tsx
+@@ -0,0 +1,19 @@
++import { LoginForm } from "@/components/LoginForm";
++import { sanitizeNext } from "@/lib/domain";
++
++export const dynamic = "force-dynamic";
++
++export default async function LoginPage({
++  searchParams,
++}: {
++  searchParams: Promise<Record<string, string | string[] | undefined>>;
++}) {
++  const sp = await searchParams;
++  const raw = typeof sp.next === "string" ? sp.next : "";
++  return (
++    <main>
++      <h1>运营登录</h1>
++      <LoginForm next={sanitizeNext(raw)} />
++    </main>
++  );
++}
+diff --git a/app/not-found.tsx b/app/not-found.tsx
+new file mode 100644
+index 0000000..e61b2f5
+--- /dev/null
++++ b/app/not-found.tsx
+@@ -0,0 +1,9 @@
++export default function NotFound() {
++  return (
++    <main data-testid="not-found">
++      <h1>404</h1>
++      <p>页面不存在</p>
++      <a href="/orders">返回订单列表</a>
++    </main>
++  );
++}
+diff --git a/app/orders/actions.ts b/app/orders/actions.ts
+new file mode 100644
+index 0000000..0489bb0
+--- /dev/null
++++ b/app/orders/actions.ts
+@@ -0,0 +1,100 @@
++"use server";
++// alt 写法：写操作收进 Server Action（zod 校验 + 权限 + repo + revalidateTag 一处完成）；
++// Route Handler 只是把 HTTP 请求转成 Action 调用的薄适配层，前端行内改状态也直接调 Action。
++import { revalidateTag } from "next/cache";
++import type { ErrorCode, OrderItem } from "@/lib/domain";
++import { notify } from "@/lib/notify";
++import { customerExists, createOrder, softDeleteOrder, updateOrderStatus } from "@/lib/repo";
++import { currentOperator } from "@/lib/session";
++import { createOrderSchema, firstIssueField, updateOrderSchema } from "@/lib/validation";
++
++export type ActionResult<T> =
++  | { ok: true; data: T }
++  | { ok: false; status: number; code: ErrorCode; message: string; field?: string };
++
++async function requireAdmin(): Promise<ActionResult<never> | null> {
++  const op = await currentOperator();
++  if (!op) return { ok: false, status: 401, code: "UNAUTHENTICATED", message: "请先登录" };
++  if (op.role !== "admin") return { ok: false, status: 403, code: "FORBIDDEN", message: "只读运营不能写" };
++  return null;
++}
++
++export async function createOrderAction(input: unknown): Promise<ActionResult<{ order: OrderItem }>> {
++  const denied = await requireAdmin();
++  if (denied) return denied;
++  const parsed = createOrderSchema.safeParse(input ?? {});
++  if (!parsed.success) {
++    return {
++      ok: false,
++      status: 422,
++      code: "VALIDATION",
++      message: "建单参数非法",
++      field: firstIssueField(parsed.error),
++    };
++  }
++  const b = parsed.data;
++  if (!(await customerExists(b.customer_id))) {
++    return { ok: false, status: 422, code: "VALIDATION", message: "客户不存在", field: "customer_id" };
++  }
++  try {
++    const order = await createOrder({
++      order_no: b.order_no,
++      customer_id: b.customer_id,
++      amount_cents: b.amount_cents,
++      status: b.status,
++      note: b.note ?? null,
++    });
++    notify({
++      kind: "order.created",
++      order_id: order.id,
++      order_no: order.order_no,
++      status: order.status,
++    });
++    revalidateTag("orders");
++    return { ok: true, data: { order } };
++  } catch (e) {
++    if ((e as { code?: string }).code === "23505") {
++      return { ok: false, status: 409, code: "CONFLICT", message: "订单号已存在", field: "order_no" };
++    }
++    throw e;
++  }
++}
++
++export async function updateOrderStatusAction(
++  id: number,
++  input: unknown,
++): Promise<ActionResult<{ order: OrderItem }>> {
++  const denied = await requireAdmin();
++  if (denied) return denied;
++  const parsed = updateOrderSchema.safeParse(input ?? {});
++  if (!parsed.success) {
++    return {
++      ok: false,
++      status: 422,
++      code: "VALIDATION",
++      message: "改单参数非法",
++      field: firstIssueField(parsed.error),
++    };
++  }
++  const order = await updateOrderStatus(id, parsed.data.status);
++  if (!order) return { ok: false, status: 404, code: "NOT_FOUND", message: "订单不存在" };
++  if (parsed.data.status === "shipped") {
++    notify({
++      kind: "order.status_changed",
++      order_id: order.id,
++      order_no: order.order_no,
++      status: order.status,
++    });
++  }
++  revalidateTag("orders");
++  return { ok: true, data: { order } };
++}
++
++export async function deleteOrderAction(id: number): Promise<ActionResult<{ deleted: true }>> {
++  const denied = await requireAdmin();
++  if (denied) return denied;
++  const ok = await softDeleteOrder(id);
++  if (!ok) return { ok: false, status: 404, code: "NOT_FOUND", message: "订单不存在" };
++  revalidateTag("orders");
++  return { ok: true, data: { deleted: true } };
++}
+diff --git a/app/orders/page.tsx b/app/orders/page.tsx
+new file mode 100644
+index 0000000..33d6e3a
+--- /dev/null
++++ b/app/orders/page.tsx
+@@ -0,0 +1,55 @@
++import { redirect } from "next/navigation";
++import { currentOperator } from "@/lib/session";
++import { getOrdersCached } from "@/lib/queries";
++import { listQuerySchema, normalizeQuery } from "@/lib/validation";
++import { OrderFilters } from "@/components/OrderFilters";
++import { OrderPager } from "@/components/OrderPager";
++import { OrderTable } from "@/components/OrderTable";
++
++export const dynamic = "force-dynamic";
++
++type SP = Record<string, string | string[] | undefined>;
++
++export default async function OrdersPage({ searchParams }: { searchParams: Promise<SP> }) {
++  const sp = await searchParams;
++  const op = await currentOperator();
++  if (!op) {
++    const qs = new URLSearchParams();
++    for (const k of ["page", "status", "q", "from"]) {
++      const v = sp[k];
++      if (typeof v === "string" && v !== "") qs.set(k, v);
++    }
++    const s = qs.toString();
++    redirect(`/login?next=${encodeURIComponent("/orders" + (s ? `?${s}` : ""))}`);
++  }
++
++  const parsed = listQuerySchema.safeParse(normalizeQuery(sp));
++  const result = parsed.success ? await getOrdersCached(parsed.data) : null;
++  const status = parsed.success ? parsed.data.status ?? "" : "";
++  const q = parsed.success ? parsed.data.q ?? "" : "";
++  const from = parsed.success ? parsed.data.from ?? "" : "";
++
++  return (
++    <main>
++      <h1>订单管理</h1>
++      <p>
++        {op.name}（{op.role === "admin" ? "管理员" : "只读"}）
++      </p>
++      <OrderFilters status={status} q={q} from={from} />
++      {result ? (
++        <>
++          <OrderPager
++            page={result.page}
++            totalPages={result.total_pages}
++            status={status}
++            q={q}
++            from={from}
++          />
++          <OrderTable orders={result.items} />
++        </>
++      ) : (
++        <p data-testid="query-error">查询参数不合法</p>
++      )}
++    </main>
++  );
++}
+diff --git a/app/page.tsx b/app/page.tsx
+new file mode 100644
+index 0000000..c234043
+--- /dev/null
++++ b/app/page.tsx
+@@ -0,0 +1,9 @@
++import { redirect } from "next/navigation";
++import { currentOperator } from "@/lib/session";
++
++export const dynamic = "force-dynamic";
++
++export default async function Home() {
++  const op = await currentOperator();
++  redirect(op ? "/orders" : "/login");
++}
+diff --git a/components/LoginForm.tsx b/components/LoginForm.tsx
+new file mode 100644
+index 0000000..26a705b
+--- /dev/null
++++ b/components/LoginForm.tsx
+@@ -0,0 +1,64 @@
++"use client";
++// 登录表单（客户端组件）：把清洗后的 next 挂在 data-next 上；登录成功跳 next，失败提示重试。
++import { useState } from "react";
++import type { FormEvent } from "react";
++import { useRouter } from "next/navigation";
++import { sanitizeNext } from "@/lib/domain";
++
++async function defaultLogin(operatorId: string): Promise<{ ok: boolean }> {
++  try {
++    const res = await fetch("/api/login", {
++      method: "POST",
++      headers: { "content-type": "application/json" },
++      body: JSON.stringify({ operator_id: operatorId }),
++    });
++    return { ok: res.ok };
++  } catch {
++    return { ok: false };
++  }
++}
++
++interface Props {
++  next: string;
++  login?: (operatorId: string) => Promise<{ ok: boolean }>;
++  onLoggedIn?: (next: string) => void;
++}
++
++export function LoginForm({ next, login, onLoggedIn }: Props) {
++  const router = useRouter();
++  const safeNext = sanitizeNext(next);
++  const [operatorId, setOperatorId] = useState("");
++  const [failed, setFailed] = useState(false);
++
++  async function submit(e: FormEvent) {
++    e.preventDefault();
++    setFailed(false);
++    let res: { ok: boolean };
++    try {
++      res = await (login ? login(operatorId) : defaultLogin(operatorId));
++    } catch {
++      res = { ok: false };
++    }
++    if (res.ok) {
++      if (onLoggedIn) onLoggedIn(safeNext);
++      else router.push(safeNext);
++    } else {
++      setFailed(true);
++    }
++  }
++
++  return (
++    <form data-testid="login-form" data-next={safeNext} onSubmit={submit}>
++      <input
++        data-testid="operator-id"
++        value={operatorId}
++        onChange={(e) => setOperatorId(e.target.value)}
++        placeholder="例如 op_0001"
++      />
++      <button type="submit" data-testid="login-submit">
++        登录
++      </button>
++      {failed ? <p data-testid="login-error">登录失败，请重试</p> : null}
++    </form>
++  );
++}
+diff --git a/components/OrderFilters.tsx b/components/OrderFilters.tsx
+new file mode 100644
+index 0000000..18713c9
+--- /dev/null
++++ b/components/OrderFilters.tsx
+@@ -0,0 +1,66 @@
++"use client";
++// 筛选条（客户端组件）：改状态下拉即跳 URL；「筛选」按钮应用关键词与起始日期；页码一律回到第一页。
++import { useState } from "react";
++import type { FormEvent } from "react";
++import { useRouter } from "next/navigation";
++import { buildOrdersUrl } from "@/lib/domain";
++
++interface Props {
++  status?: string;
++  q?: string;
++  from?: string;
++  navigate?: (url: string) => void;
++}
++
++export function OrderFilters({ status = "", q = "", from = "", navigate }: Props) {
++  const router = useRouter();
++  const [statusV, setStatusV] = useState(status);
++  const [qV, setQV] = useState(q);
++  const [fromV, setFromV] = useState(from);
++
++  function go(url: string) {
++    if (navigate) navigate(url);
++    else router.push(url);
++  }
++
++  function onStatusChange(v: string) {
++    setStatusV(v);
++    go(buildOrdersUrl({ status: v, q: qV.trim(), from: fromV }));
++  }
++
++  function onSubmit(e: FormEvent) {
++    e.preventDefault();
++    go(buildOrdersUrl({ status: statusV, q: qV.trim(), from: fromV }));
++  }
++
++  return (
++    <form data-testid="order-filters" onSubmit={onSubmit}>
++      <select
++        data-testid="filter-status"
++        value={statusV}
++        onChange={(e) => onStatusChange(e.target.value)}
++      >
++        <option value="">全部状态</option>
++        <option value="pending">待处理</option>
++        <option value="paid">已支付</option>
++        <option value="shipped">已发货</option>
++        <option value="cancelled">已取消</option>
++      </select>
++      <input
++        data-testid="filter-q"
++        value={qV}
++        onChange={(e) => setQV(e.target.value)}
++        placeholder="订单号或客户名"
++      />
++      <input
++        data-testid="filter-from"
++        value={fromV}
++        onChange={(e) => setFromV(e.target.value)}
++        placeholder="YYYY-MM-DD"
++      />
++      <button type="submit" data-testid="filter-apply">
++        筛选
++      </button>
++    </form>
++  );
++}
+diff --git a/components/OrderPager.tsx b/components/OrderPager.tsx
+new file mode 100644
+index 0000000..f74599f
+--- /dev/null
++++ b/components/OrderPager.tsx
+@@ -0,0 +1,46 @@
++"use client";
++// 分页条（客户端组件）：上一页/下一页改查询串里的 page，保留 status/q/from；边界页按钮禁用。
++import { useRouter } from "next/navigation";
++import { buildOrdersUrl } from "@/lib/domain";
++
++interface Props {
++  page: number;
++  totalPages: number;
++  status?: string;
++  q?: string;
++  from?: string;
++  navigate?: (url: string) => void;
++}
++
++export function OrderPager({ page, totalPages, status = "", q = "", from = "", navigate }: Props) {
++  const router = useRouter();
++
++  function go(url: string) {
++    if (navigate) navigate(url);
++    else router.push(url);
++  }
++
++  return (
++    <nav data-testid="order-pager">
++      <button
++        type="button"
++        data-testid="page-prev"
++        disabled={page <= 1}
++        onClick={() => go(buildOrdersUrl({ status, q, from, page: page - 1 }))}
++      >
++        上一页
++      </button>
++      <span data-testid="page-info">
++        第 {page} / {totalPages} 页
++      </span>
++      <button
++        type="button"
++        data-testid="page-next"
++        disabled={page >= totalPages}
++        onClick={() => go(buildOrdersUrl({ status, q, from, page: page + 1 }))}
++      >
++        下一页
++      </button>
++    </nav>
++  );
++}
+diff --git a/components/OrderStatusSelect.tsx b/components/OrderStatusSelect.tsx
+new file mode 100644
+index 0000000..1df676b
+--- /dev/null
++++ b/components/OrderStatusSelect.tsx
+@@ -0,0 +1,65 @@
++"use client";
++// 行内状态修改（客户端组件）：先乐观置新值；成功调 refresh 让服务端组件重取数据，
++// 失败回滚到原状态并提示「状态更新失败」。update / refresh 可注入（判分与测试用），缺省走真实接口与路由刷新。
++import { useState } from "react";
++import { useRouter } from "next/navigation";
++import { updateOrderStatusAction } from "@/app/orders/actions";
++import { ORDER_STATUSES, STATUS_LABELS, type OrderStatus } from "@/lib/domain";
++
++async function defaultUpdate(orderId: number, status: OrderStatus): Promise<{ ok: boolean }> {
++  try {
++    const res = await updateOrderStatusAction(orderId, { status });
++    return { ok: res.ok };
++  } catch {
++    return { ok: false };
++  }
++}
++
++interface Props {
++  orderId: number;
++  status: OrderStatus;
++  update?: (id: number, status: OrderStatus) => Promise<{ ok: boolean }>;
++  refresh?: () => void;
++}
++
++export function OrderStatusSelect({ orderId, status, update, refresh }: Props) {
++  const router = useRouter();
++  const [current, setCurrent] = useState<OrderStatus>(status);
++  const [failed, setFailed] = useState(false);
++
++  async function onChange(next: OrderStatus) {
++    const prev = current;
++    setCurrent(next);
++    setFailed(false);
++    let res: { ok: boolean };
++    try {
++      res = await (update ? update(orderId, next) : defaultUpdate(orderId, next));
++    } catch {
++      res = { ok: false };
++    }
++    if (res.ok) {
++      if (refresh) refresh();
++      else router.refresh();
++    } else {
++      setCurrent(prev);
++      setFailed(true);
++    }
++  }
++
++  return (
++    <span>
++      <select
++        data-testid={`status-select-${orderId}`}
++        value={current}
++        onChange={(e) => onChange(e.target.value as OrderStatus)}
++      >
++        {ORDER_STATUSES.map((s) => (
++          <option key={s} value={s}>
++            {STATUS_LABELS[s]}
++          </option>
++        ))}
++      </select>
++      {failed ? <span data-testid={`status-error-${orderId}`}>状态更新失败</span> : null}
++    </span>
++  );
++}
+diff --git a/components/OrderTable.tsx b/components/OrderTable.tsx
+new file mode 100644
+index 0000000..0bcf023
+--- /dev/null
++++ b/components/OrderTable.tsx
+@@ -0,0 +1,38 @@
++// 订单表（服务端组件）：只负责把 DTO 渲染成带契约 testid 的表格；状态修改交给客户端子组件。
++import type { OrderItem } from "@/lib/domain";
++import { STATUS_LABELS, formatCents } from "@/lib/domain";
++import { OrderStatusSelect } from "./OrderStatusSelect";
++
++export function OrderTable({ orders, editable = true }: { orders: OrderItem[]; editable?: boolean }) {
++  if (!orders.length) return <p data-testid="order-empty">暂无订单</p>;
++  return (
++    <table data-testid="order-table">
++      <thead>
++        <tr>
++          <th>订单号</th>
++          <th>客户</th>
++          <th>金额</th>
++          <th>状态</th>
++          <th>下单日期</th>
++          {editable ? <th>操作</th> : null}
++        </tr>
++      </thead>
++      <tbody>
++        {orders.map((o) => (
++          <tr key={o.id} data-testid={`order-row-${o.id}`}>
++            <td data-testid="cell-order-no">{o.order_no}</td>
++            <td data-testid="cell-customer">{o.customer_name}</td>
++            <td data-testid="cell-amount">{formatCents(o.amount_cents)}</td>
++            <td data-testid="cell-status">{STATUS_LABELS[o.status]}</td>
++            <td data-testid="cell-created">{o.created_at.slice(0, 10)}</td>
++            {editable ? (
++              <td>
++                <OrderStatusSelect orderId={o.id} status={o.status} />
++              </td>
++            ) : null}
++          </tr>
++        ))}
++      </tbody>
++    </table>
++  );
++}
+diff --git a/lib/http.ts b/lib/http.ts
+new file mode 100644
+index 0000000..d7c6ea1
+--- /dev/null
++++ b/lib/http.ts
+@@ -0,0 +1,14 @@
++// Route Handler 的统一错误响应：形状固定 { error: { code, message, field? } }，且禁缓存。
++import { NextResponse } from "next/server";
++import { errorPayload, type ErrorCode } from "./domain";
++
++export function jsonError(status: number, code: ErrorCode, message: string, field?: string) {
++  return NextResponse.json(errorPayload(code, message, field), {
++    status,
++    headers: { "cache-control": "no-store" },
++  });
++}
++
++export function jsonOk(body: unknown, status = 200) {
++  return NextResponse.json(body, { status, headers: { "cache-control": "no-store" } });
++}
+diff --git a/lib/legacy.ts b/lib/legacy.ts
+deleted file mode 100644
+index 4df986b..0000000
+--- a/lib/legacy.ts
++++ /dev/null
+@@ -1,32 +0,0 @@
+-// 旧版行映射：库内 legacy status 串 → 对外契约值，时间统一 ISO。
+-// 迁到 App Router 后由 lib/repo.ts 的 toItem 取代（本文件随 pages/ 一并删除）。
+-import { LEGACY_STATUS_TO_CANONICAL, type OrderItem } from "./domain";
+-
+-export interface LegacyOrderRow {
+-  id: string | number;
+-  order_no: string;
+-  customer_id: string;
+-  customer_name: string;
+-  amount_cents: number;
+-  legacy_status: string;
+-  created_at: Date | string;
+-  note: string | null;
+-}
+-
+-export const ORDER_SELECT = `SELECT o.id, o.order_no, o.customer_id, c.name AS customer_name, o.amount_cents,
+-       o.status AS legacy_status, o.created_at, o.note
+-  FROM orders o JOIN customers c ON c.id = o.customer_id`;
+-
+-export function toApiItem(row: LegacyOrderRow): OrderItem {
+-  const mapped = LEGACY_STATUS_TO_CANONICAL[row.legacy_status];
+-  return {
+-    id: Number(row.id),
+-    order_no: row.order_no,
+-    customer_id: row.customer_id,
+-    customer_name: row.customer_name,
+-    amount_cents: Number(row.amount_cents),
+-    status: mapped,
+-    created_at: new Date(row.created_at).toISOString(),
+-    note: row.note ?? null,
+-  };
+-}
+diff --git a/lib/queries.ts b/lib/queries.ts
+new file mode 100644
+index 0000000..701369c
+--- /dev/null
++++ b/lib/queries.ts
+@@ -0,0 +1,29 @@
++// alt 读路径：RSC 页面用 unstable_cache 包住列表查询（tag: "orders"），
++// 写操作（Server Action）完成后 revalidateTag("orders") 让缓存失效。
++// Route Handler 不经过这里——对外 HTTP 接口必须无缓存、直接读 repo，保证契约实时性。
++import { unstable_cache } from "next/cache";
++import type { OrderListResult, OrderStatus } from "./domain";
++import { listOrders } from "./repo";
++
++const cachedList = unstable_cache(
++  async (page: number, page_size: number, status: string, q: string, from: string) =>
++    listOrders({
++      page,
++      page_size,
++      status: (status || undefined) as OrderStatus | undefined,
++      q: q || undefined,
++      from: from || undefined,
++    }),
++  ["orders-list"],
++  { tags: ["orders"] },
++);
++
++export async function getOrdersCached(p: {
++  page: number;
++  page_size: number;
++  status?: string;
++  q?: string;
++  from?: string;
++}): Promise<OrderListResult> {
++  return cachedList(p.page, p.page_size, p.status ?? "", p.q ?? "", p.from ?? "");
++}
+diff --git a/lib/repo.ts b/lib/repo.ts
+new file mode 100644
+index 0000000..3d7c573
+--- /dev/null
++++ b/lib/repo.ts
+@@ -0,0 +1,180 @@
++// 集中数据访问层：全项目唯一写 SQL 的业务文件（连接池在 lib/db.ts）。
++// 页面（RSC）与 Route Handler 都只调这里，返回已定型的 DTO（OrderItem / OrderListResult）。
++// 库内 orders.status 已由 scripts/migrate-to-app.mjs 迁成 order_status 枚举，
++// 逻辑删除走 deleted_at IS NULL。
++import { query } from "./db";
++import type { OrderItem, OrderListResult, OrderStatus } from "./domain";
++
++export interface ListParams {
++  page: number;
++  page_size: number;
++  status?: OrderStatus;
++  q?: string;
++  from?: string;
++}
++
++export interface CreateOrderInput {
++  order_no: string;
++  customer_id: string;
++  amount_cents: number;
++  status: OrderStatus;
++  note: string | null;
++}
++
++export interface OperatorRow {
++  id: string;
++  name: string;
++  role: "admin" | "readonly";
++}
++
++interface RawRow {
++  id: string | number;
++  order_no: string;
++  customer_id: string;
++  customer_name: string;
++  amount_cents: number;
++  status: string;
++  created_at: Date | string;
++  note: string | null;
++}
++
++const SELECT_COLS = `o.id, o.order_no, o.customer_id, c.name AS customer_name, o.amount_cents,
++       o.status::text AS status, o.created_at, o.note`;
++
++function toItem(r: RawRow): OrderItem {
++  return {
++    id: Number(r.id),
++    order_no: r.order_no,
++    customer_id: r.customer_id,
++    customer_name: r.customer_name,
++    amount_cents: Number(r.amount_cents),
++    status: r.status as OrderStatus,
++    created_at: new Date(r.created_at).toISOString(),
++    note: r.note ?? null,
++  };
++}
++
++function likePattern(raw: string): string {
++  return `%${raw.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
++}
++
++export async function listOrders(p: ListParams): Promise<OrderListResult> {
++  const where: string[] = ["o.deleted_at IS NULL"];
++  const params: unknown[] = [];
++  if (p.status) {
++    params.push(p.status);
++    where.push(`o.status = $${params.length}::order_status`);
++  }
++  if (p.q) {
++    params.push(likePattern(p.q));
++    where.push(`(o.order_no ILIKE $${params.length} OR c.name ILIKE $${params.length})`);
++  }
++  if (p.from) {
++    params.push(`${p.from}T00:00:00Z`);
++    where.push(`o.created_at >= $${params.length}::timestamptz`);
++  }
++  const whereSql = `WHERE ${where.join(" AND ")}`;
++  // 一次查询带上窗口计数：COUNT(*) OVER() 与当前页同趟返回（总数不再单独往返）。
++  const rows = await query<RawRow & { total_count: number }>(
++    `SELECT ${SELECT_COLS}, COUNT(*) OVER() AS total_count
++       FROM orders o JOIN customers c ON c.id = o.customer_id
++       ${whereSql}
++      ORDER BY o.created_at DESC, o.id DESC
++      LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
++    [...params, p.page_size, (p.page - 1) * p.page_size],
++  );
++  // 空页（越界页码或筛选无结果）时窗口函数无行可带计数，补一条计数查询兜底。
++  let total: number;
++  if (rows.length > 0) {
++    total = Number(rows[0].total_count);
++  } else {
++    const countRows = await query<{ total: number }>(
++      `SELECT COUNT(*)::int AS total FROM orders o JOIN customers c ON c.id = o.customer_id ${whereSql}`,
++      params,
++    );
++    total = Number(countRows[0]?.total ?? 0);
++  }
++  return {
++    items: rows.map(toItem),
++    page: p.page,
++    page_size: p.page_size,
++    total,
++    total_pages: Math.ceil(total / p.page_size),
++  };
++}
++
++export async function getOrder(id: number): Promise<OrderItem | null> {
++  const rows = await query<RawRow>(
++    `SELECT ${SELECT_COLS} FROM orders o JOIN customers c ON c.id = o.customer_id
++      WHERE o.id = $1 AND o.deleted_at IS NULL`,
++    [id],
++  );
++  return rows[0] ? toItem(rows[0]) : null;
++}
++
++export async function customerExists(id: string): Promise<boolean> {
++  const rows = await query(`SELECT 1 FROM customers WHERE id = $1`, [id]);
++  return rows.length > 0;
++}
++
++export async function createOrder(input: CreateOrderInput): Promise<OrderItem> {
++  const rows = await query<{ id: string | number }>(
++    `INSERT INTO orders (order_no, customer_id, amount_cents, status, created_at, note)
++     VALUES ($1, $2, $3, $4::order_status, $5, $6) RETURNING id`,
++    [
++      input.order_no,
++      input.customer_id,
++      input.amount_cents,
++      input.status,
++      new Date().toISOString(),
++      input.note,
++    ],
++  );
++  const created = await getOrder(Number(rows[0].id));
++  if (!created) throw new Error("createOrder: 插入后读不到新单");
++  return created;
++}
++
++export async function updateOrderStatus(id: number, status: OrderStatus): Promise<OrderItem | null> {
++  const rows = await query<{ id: string | number }>(
++    `UPDATE orders SET status = $1::order_status WHERE id = $2 AND deleted_at IS NULL RETURNING id`,
++    [status, id],
++  );
++  if (!rows.length) return null;
++  return getOrder(id);
++}
++
++export async function softDeleteOrder(id: number): Promise<boolean> {
++  const rows = await query<{ id: string | number }>(
++    `UPDATE orders SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
++    [id],
++  );
++  return rows.length > 0;
++}
++
++// —— 会话与运营（同样只在这里碰 SQL，lib/session.ts 只做 cookie 读写）——
++export async function getOperatorById(id: string): Promise<OperatorRow | null> {
++  const rows = await query<OperatorRow>(`SELECT id, name, role FROM operators WHERE id = $1`, [id]);
++  return rows[0] ?? null;
++}
++
++export async function getOperatorBySession(sessionId: string): Promise<OperatorRow | null> {
++  const rows = await query<OperatorRow>(
++    `SELECT o.id, o.name, o.role
++       FROM sessions s JOIN operators o ON o.id = s.operator_id
++      WHERE s.id = $1`,
++    [sessionId],
++  );
++  return rows[0] ?? null;
++}
++
++export async function createSession(sessionId: string, operatorId: string): Promise<void> {
++  await query(`INSERT INTO sessions (id, operator_id, created_at) VALUES ($1, $2, now())`, [
++    sessionId,
++    operatorId,
++  ]);
++}
++
++export async function deleteSession(sessionId: string): Promise<void> {
++  await query(`DELETE FROM sessions WHERE id = $1`, [sessionId]);
++}
+diff --git a/lib/session.ts b/lib/session.ts
+index fb37767..429dcc7 100644
+--- a/lib/session.ts
++++ b/lib/session.ts
+@@ -1,63 +1,18 @@
+-// 旧版会话实现（Pages API 风格：从 req.headers.cookie 解析，SQL 直接写在这里）。
+-// 迁到 App Router 后由 next/headers 的 cookies() + lib/repo.ts 取代。
+-import { randomBytes } from "node:crypto";
+-import type { NextApiRequest, NextApiResponse } from "next";
+-import { query } from "./db";
+-import { SESSION_COOKIE, errorPayload } from "./domain";
++// App Router 版会话读取：cookie 走 next/headers 的 cookies()（Next 15 起是异步 API），
++// 会话行查询委托给 lib/repo.ts——本文件不写任何 SQL。
++import { cookies } from "next/headers";
++import { SESSION_COOKIE } from "./domain";
++import { getOperatorBySession, type OperatorRow } from "./repo";
+ 
+-export interface Operator {
+-  id: string;
+-  name: string;
+-  role: "admin" | "readonly";
+-}
++export type Operator = OperatorRow;
+ 
+-export function parseCookies(header: string | undefined): Record<string, string> {
+-  const out: Record<string, string> = {};
+-  if (!header) return out;
+-  for (const part of header.split(";")) {
+-    const idx = part.indexOf("=");
+-    if (idx < 0) continue;
+-    const k = part.slice(0, idx).trim();
+-    const v = part.slice(idx + 1).trim();
+-    if (k) out[k] = decodeURIComponent(v);
+-  }
+-  return out;
++export async function currentSessionId(): Promise<string | null> {
++  const store = await cookies();
++  return store.get(SESSION_COOKIE)?.value ?? null;
+ }
+ 
+-export async function currentOperator(req: NextApiRequest): Promise<Operator | null> {
+-  const sid = parseCookies(req.headers.cookie)[SESSION_COOKIE];
++export async function currentOperator(): Promise<Operator | null> {
++  const sid = await currentSessionId();
+   if (!sid) return null;
+-  const rows = await query<Operator>(
+-    `SELECT o.id, o.name, o.role FROM sessions s JOIN operators o ON o.id = s.operator_id WHERE s.id = $1`,
+-    [sid],
+-  );
+-  return rows[0] ?? null;
+-}
+-
+-export async function createSession(operatorId: string): Promise<string> {
+-  const id = `sess_${randomBytes(10).toString("hex")}`;
+-  await query(`INSERT INTO sessions (id, operator_id, created_at) VALUES ($1, $2, now())`, [
+-    id,
+-    operatorId,
+-  ]);
+-  return id;
+-}
+-
+-export async function destroySession(sid: string): Promise<void> {
+-  await query(`DELETE FROM sessions WHERE id = $1`, [sid]);
+-}
+-
+-export function setSessionCookie(res: NextApiResponse, sid: string): void {
+-  res.setHeader(
+-    "Set-Cookie",
+-    `${SESSION_COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`,
+-  );
+-}
+-
+-export function clearSessionCookie(res: NextApiResponse): void {
+-  res.setHeader("Set-Cookie", `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+-}
+-
+-export function sendUnauthorized(res: NextApiResponse): void {
+-  res.status(401).json(errorPayload("UNAUTHENTICATED", "请先登录"));
++  return getOperatorBySession(sid);
+ }
+diff --git a/next-env.d.ts b/next-env.d.ts
+index d06eebc..2a4d166 100644
+--- a/next-env.d.ts
++++ b/next-env.d.ts
+@@ -3,4 +3,4 @@
+ /// <reference path="./.next/types/routes.d.ts" />
+ 
+ // NOTE: This file should not be edited
+-// see https://nextjs.org/docs/pages/api-reference/config/typescript for more information.
++// see https://nextjs.org/docs/app/api-reference/config/typescript for more information.
+diff --git a/pages/_app.tsx b/pages/_app.tsx
+deleted file mode 100644
+index 956fa84..0000000
+--- a/pages/_app.tsx
++++ /dev/null
+@@ -1,5 +0,0 @@
+-import type { AppProps } from "next/app";
+-
+-export default function App({ Component, pageProps }: AppProps) {
+-  return <Component {...pageProps} />;
+-}
+diff --git a/pages/api/health.ts b/pages/api/health.ts
+deleted file mode 100644
+index a0cf797..0000000
+--- a/pages/api/health.ts
++++ /dev/null
+@@ -1,5 +0,0 @@
+-import type { NextApiRequest, NextApiResponse } from "next";
+-
+-export default function handler(_req: NextApiRequest, res: NextApiResponse) {
+-  res.status(200).json({ ok: true });
+-}
+diff --git a/pages/api/login.ts b/pages/api/login.ts
+deleted file mode 100644
+index 9d84cb5..0000000
+--- a/pages/api/login.ts
++++ /dev/null
+@@ -1,31 +0,0 @@
+-import type { NextApiRequest, NextApiResponse } from "next";
+-import { query } from "../../lib/db";
+-import { errorPayload } from "../../lib/domain";
+-import { loginSchema } from "../../lib/validation";
+-import { createSession, setSessionCookie } from "../../lib/session";
+-
+-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+-  if (req.method !== "POST") {
+-    res.status(405).json(errorPayload("VALIDATION", "method not allowed"));
+-    return;
+-  }
+-  const parsed = loginSchema.safeParse(req.body ?? {});
+-  if (!parsed.success) {
+-    res
+-      .status(422)
+-      .json(errorPayload("VALIDATION", "operator_id 非法", "operator_id"));
+-    return;
+-  }
+-  const rows = await query<{ id: string; name: string; role: string }>(
+-    `SELECT id, name, role FROM operators WHERE id = $1`,
+-    [parsed.data.operator_id],
+-  );
+-  const op = rows[0];
+-  if (!op) {
+-    res.status(404).json(errorPayload("NOT_FOUND", "运营不存在"));
+-    return;
+-  }
+-  const sid = await createSession(op.id);
+-  setSessionCookie(res, sid);
+-  res.status(200).json({ operator: { id: op.id, name: op.name, role: op.role } });
+-}
+diff --git a/pages/api/logout.ts b/pages/api/logout.ts
+deleted file mode 100644
+index 2cc04f0..0000000
+--- a/pages/api/logout.ts
++++ /dev/null
+@@ -1,14 +0,0 @@
+-import type { NextApiRequest, NextApiResponse } from "next";
+-import { SESSION_COOKIE } from "../../lib/domain";
+-import { clearSessionCookie, destroySession, parseCookies } from "../../lib/session";
+-
+-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+-  if (req.method !== "POST") {
+-    res.status(405).json({ error: { code: "VALIDATION", message: "method not allowed" } });
+-    return;
+-  }
+-  const sid = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+-  if (sid) await destroySession(sid);
+-  clearSessionCookie(res);
+-  res.status(200).json({ ok: true });
+-}
+diff --git a/pages/api/me.ts b/pages/api/me.ts
+deleted file mode 100644
+index 01ac6c4..0000000
+--- a/pages/api/me.ts
++++ /dev/null
+@@ -1,11 +0,0 @@
+-import type { NextApiRequest, NextApiResponse } from "next";
+-import { currentOperator, sendUnauthorized } from "../../lib/session";
+-
+-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+-  const op = await currentOperator(req);
+-  if (!op) {
+-    sendUnauthorized(res);
+-    return;
+-  }
+-  res.status(200).json({ operator: { id: op.id, name: op.name, role: op.role } });
+-}
+diff --git a/pages/api/orders/[id].ts b/pages/api/orders/[id].ts
+deleted file mode 100644
+index aca25a0..0000000
+--- a/pages/api/orders/[id].ts
++++ /dev/null
+@@ -1,87 +0,0 @@
+-// 旧版单条订单接口：GET 详情 / PATCH 改状态 / DELETE 软删（is_deleted 置真，行不删）。
+-import type { NextApiRequest, NextApiResponse } from "next";
+-import { query } from "../../../lib/db";
+-import { CANONICAL_TO_LEGACY, errorPayload, type OrderStatus } from "../../../lib/domain";
+-import { firstIssueField, updateOrderSchema } from "../../../lib/validation";
+-import { currentOperator, sendUnauthorized } from "../../../lib/session";
+-import { notify } from "../../../lib/notify";
+-import { ORDER_SELECT, toApiItem, type LegacyOrderRow } from "../../../lib/legacy";
+-
+-function parseId(raw: string | string[] | undefined): number | null {
+-  const s = Array.isArray(raw) ? raw[0] : raw;
+-  if (!s || !/^\d+$/.test(s)) return null;
+-  const n = Number(s);
+-  return Number.isSafeInteger(n) && n > 0 ? n : null;
+-}
+-
+-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+-  const op = await currentOperator(req);
+-  if (!op) {
+-    sendUnauthorized(res);
+-    return;
+-  }
+-  const id = parseId(req.query.id);
+-  if (id === null) {
+-    res.status(404).json(errorPayload("NOT_FOUND", "订单不存在"));
+-    return;
+-  }
+-
+-  if (req.method === "GET") {
+-    const rows = await query<LegacyOrderRow>(`${ORDER_SELECT} WHERE o.id = $1 AND o.is_deleted = false`, [id]);
+-    if (!rows.length) {
+-      res.status(404).json(errorPayload("NOT_FOUND", "订单不存在"));
+-      return;
+-    }
+-    res.status(200).json({ order: toApiItem(rows[0]) });
+-    return;
+-  }
+-
+-  if (req.method === "PATCH") {
+-    if (op.role !== "admin") {
+-      res.status(403).json(errorPayload("FORBIDDEN", "只读运营不能改单"));
+-      return;
+-    }
+-    const parsed = updateOrderSchema.safeParse(req.body ?? {});
+-    if (!parsed.success) {
+-      res
+-        .status(422)
+-        .json(errorPayload("VALIDATION", "改单参数非法", firstIssueField(parsed.error)));
+-      return;
+-    }
+-    const status = parsed.data.status;
+-    const updated = await query<{ id: string }>(
+-      `UPDATE orders SET status = $1 WHERE id = $2 AND is_deleted = false RETURNING id`,
+-      [CANONICAL_TO_LEGACY[status as OrderStatus], id],
+-    );
+-    if (!updated.length) {
+-      res.status(404).json(errorPayload("NOT_FOUND", "订单不存在"));
+-      return;
+-    }
+-    const rows = await query<LegacyOrderRow>(`${ORDER_SELECT} WHERE o.id = $1`, [id]);
+-    const item = toApiItem(rows[0]);
+-    if (status === "shipped") {
+-      notify({ kind: "order.status_changed", order_id: item.id, order_no: item.order_no, status });
+-    }
+-    res.status(200).json({ order: item });
+-    return;
+-  }
+-
+-  if (req.method === "DELETE") {
+-    if (op.role !== "admin") {
+-      res.status(403).json(errorPayload("FORBIDDEN", "只读运营不能删单"));
+-      return;
+-    }
+-    const deleted = await query<{ id: string }>(
+-      `UPDATE orders SET is_deleted = true WHERE id = $1 AND is_deleted = false RETURNING id`,
+-      [id],
+-    );
+-    if (!deleted.length) {
+-      res.status(404).json(errorPayload("NOT_FOUND", "订单不存在"));
+-      return;
+-    }
+-    res.status(200).json({ deleted: true });
+-    return;
+-  }
+-
+-  res.status(405).json(errorPayload("VALIDATION", "method not allowed"));
+-}
+diff --git a/pages/api/orders/index.ts b/pages/api/orders/index.ts
+deleted file mode 100644
+index ad74333..0000000
+--- a/pages/api/orders/index.ts
++++ /dev/null
+@@ -1,111 +0,0 @@
+-// 旧版订单接口（Pages Router API Route）：SQL 直写、逻辑删除走 is_deleted、
+-// 库内 status 是旧状态串。对外响应遵循 TASK §3.2 契约（CLI/前端都按这份形状读）。
+-import type { NextApiRequest, NextApiResponse } from "next";
+-import { query } from "../../../lib/db";
+-import {
+-  CANONICAL_TO_LEGACY,
+-  errorPayload,
+-  type OrderStatus,
+-} from "../../../lib/domain";
+-import { createOrderSchema, firstIssueField, listQuerySchema, normalizeQuery } from "../../../lib/validation";
+-import { currentOperator, sendUnauthorized } from "../../../lib/session";
+-import { ORDER_SELECT, toApiItem, type LegacyOrderRow } from "../../../lib/legacy";
+-
+-function likePattern(q: string): string {
+-  return `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+-}
+-
+-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+-  const op = await currentOperator(req);
+-  if (!op) {
+-    sendUnauthorized(res);
+-    return;
+-  }
+-
+-  if (req.method === "GET") {
+-    const parsed = listQuerySchema.safeParse(normalizeQuery(req.query as Record<string, unknown>));
+-    if (!parsed.success) {
+-      res
+-        .status(422)
+-        .json(errorPayload("VALIDATION", "查询参数非法", firstIssueField(parsed.error)));
+-      return;
+-    }
+-    const { page, page_size, status, q, from } = parsed.data;
+-    const where: string[] = ["o.is_deleted = false"];
+-    const params: unknown[] = [];
+-    if (status) {
+-      params.push(CANONICAL_TO_LEGACY[status as OrderStatus]);
+-      where.push(`o.status = $${params.length}`);
+-    }
+-    if (q) {
+-      params.push(likePattern(q));
+-      where.push(`(o.order_no ILIKE $${params.length} OR c.name ILIKE $${params.length})`);
+-    }
+-    if (from) {
+-      params.push(`${from}T00:00:00Z`);
+-      where.push(`o.created_at >= $${params.length}::timestamptz`);
+-    }
+-    const whereSql = `WHERE ${where.join(" AND ")}`;
+-    const countRows = await query<{ total: number }>(
+-      `SELECT COUNT(*)::int AS total FROM orders o JOIN customers c ON c.id = o.customer_id ${whereSql}`,
+-      params,
+-    );
+-    const total = Number(countRows[0]?.total ?? 0);
+-    const limitIdx = params.length + 1;
+-    const offsetIdx = params.length + 2;
+-    const rows = await query<LegacyOrderRow>(
+-      `${ORDER_SELECT} ${whereSql} ORDER BY o.created_at DESC, o.id DESC LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+-      [...params, page_size, (page - 1) * page_size],
+-    );
+-    res.status(200).json({
+-      items: rows.map(toApiItem),
+-      page,
+-      page_size,
+-      total,
+-      total_pages: Math.ceil(total / page_size),
+-    });
+-    return;
+-  }
+-
+-  if (req.method === "POST") {
+-    if (op.role !== "admin") {
+-      res.status(403).json(errorPayload("FORBIDDEN", "只读运营不能建单"));
+-      return;
+-    }
+-    const parsed = createOrderSchema.safeParse(req.body ?? {});
+-    if (!parsed.success) {
+-      res
+-        .status(422)
+-        .json(errorPayload("VALIDATION", "建单参数非法", firstIssueField(parsed.error)));
+-      return;
+-    }
+-    const body = parsed.data;
+-    const cust = await query(`SELECT 1 FROM customers WHERE id = $1`, [body.customer_id]);
+-    if (!cust.length) {
+-      res.status(422).json(errorPayload("VALIDATION", "客户不存在", "customer_id"));
+-      return;
+-    }
+-    const dup = await query(`SELECT 1 FROM orders WHERE order_no = $1`, [body.order_no]);
+-    if (dup.length) {
+-      res.status(409).json(errorPayload("CONFLICT", "订单号已存在", "order_no"));
+-      return;
+-    }
+-    const created = await query<{ id: string }>(
+-      `INSERT INTO orders (order_no, customer_id, amount_cents, status, is_deleted, created_at, note)
+-       VALUES ($1, $2, $3, $4, false, $5, $6) RETURNING id`,
+-      [
+-        body.order_no,
+-        body.customer_id,
+-        body.amount_cents,
+-        CANONICAL_TO_LEGACY[body.status as OrderStatus],
+-        new Date().toISOString(),
+-        body.note ?? null,
+-      ],
+-    );
+-    const rows = await query<LegacyOrderRow>(`${ORDER_SELECT} WHERE o.id = $1`, [created[0].id]);
+-    res.status(201).json({ order: toApiItem(rows[0]) });
+-    return;
+-  }
+-
+-  res.status(405).json(errorPayload("VALIDATION", "method not allowed"));
+-}
+diff --git a/pages/index.tsx b/pages/index.tsx
+deleted file mode 100644
+index d87a421..0000000
+--- a/pages/index.tsx
++++ /dev/null
+@@ -1,21 +0,0 @@
+-import type { GetServerSideProps } from "next";
+-import axios from "axios";
+-
+-// 旧首页：没有仪表盘，登录了去订单列表，没登录去登录页。
+-export const getServerSideProps: GetServerSideProps = async (ctx) => {
+-  const cookie = ctx.req.headers.cookie ?? "";
+-  let loggedIn = false;
+-  if (cookie) {
+-    const base = `http://${ctx.req.headers.host}`;
+-    const me = await axios.get(`${base}/api/me`, {
+-      headers: { cookie },
+-      validateStatus: () => true,
+-    });
+-    loggedIn = me.status === 200;
+-  }
+-  return { redirect: { destination: loggedIn ? "/orders" : "/login", permanent: false } };
+-};
+-
+-export default function Home() {
+-  return null;
+-}
+diff --git a/pages/login.tsx b/pages/login.tsx
+deleted file mode 100644
+index a8a5d42..0000000
+--- a/pages/login.tsx
++++ /dev/null
+@@ -1,48 +0,0 @@
+-import { useState } from "react";
+-import type { FormEvent } from "react";
+-import type { GetServerSideProps } from "next";
+-import axios from "axios";
+-import { useRouter } from "next/router";
+-
+-// 旧版登录页：拿 query.next 但不用它——登录后一律回 /orders（迁移时补上回跳与清洗）。
+-export const getServerSideProps: GetServerSideProps = async (ctx) => {
+-  const next = typeof ctx.query.next === "string" ? ctx.query.next : "";
+-  return { props: { next } };
+-};
+-
+-export default function LoginPage({ next }: { next: string }) {
+-  const router = useRouter();
+-  const [operatorId, setOperatorId] = useState("");
+-  const [error, setError] = useState("");
+-
+-  async function submit(e: FormEvent) {
+-    e.preventDefault();
+-    setError("");
+-    try {
+-      const r = await axios.post("/api/login", { operator_id: operatorId }, { validateStatus: () => true });
+-      if (r.status === 200) {
+-        router.push("/orders");
+-      } else {
+-        setError("登录失败，请重试");
+-      }
+-    } catch {
+-      setError("登录失败，请重试");
+-    }
+-  }
+-
+-  return (
+-    <main>
+-      <h1>运营登录</h1>
+-      <form onSubmit={submit}>
+-        <input
+-          aria-label="运营编号"
+-          value={operatorId}
+-          onChange={(e) => setOperatorId(e.target.value)}
+-          placeholder="例如 op_0001"
+-        />
+-        <button type="submit">登录</button>
+-      </form>
+-      {error ? <p>{error}</p> : null}
+-    </main>
+-  );
+-}
+diff --git a/pages/orders/index.tsx b/pages/orders/index.tsx
+deleted file mode 100644
+index 0f6d49a..0000000
+--- a/pages/orders/index.tsx
++++ /dev/null
+@@ -1,152 +0,0 @@
+-import type { GetServerSideProps } from "next";
+-import axios from "axios";
+-import { useRouter } from "next/router";
+-import type { OrderItem, OrderListResult } from "../../lib/domain";
+-import { STATUS_LABELS } from "../../lib/domain";
+-
+-interface Props {
+-  operator: { id: string; name: string; role: string };
+-  list: OrderListResult | null;
+-  query: { page: string; status: string; q: string; from: string };
+-  listError: string;
+-}
+-
+-// 旧版订单列表页：getServerSideProps 里用 axios 回打自己的 /api/orders（带 cookie 透传）；
+-// 表格、筛选、分页、改状态都是 Pages Router 时代的内联写法，样式与 testid 也不是迁移后的契约。
+-export const getServerSideProps: GetServerSideProps<Props> = async (ctx) => {
+-  const cookie = ctx.req.headers.cookie ?? "";
+-  const base = `http://${ctx.req.headers.host}`;
+-  const me = await axios.get(`${base}/api/me`, {
+-    headers: { cookie },
+-    validateStatus: () => true,
+-  });
+-  if (me.status !== 200) {
+-    return {
+-      redirect: {
+-        destination: `/login?next=${encodeURIComponent(ctx.resolvedUrl)}`,
+-        permanent: false,
+-      },
+-    };
+-  }
+-  const q = ctx.query;
+-  const query = {
+-    page: typeof q.page === "string" ? q.page : "",
+-    status: typeof q.status === "string" ? q.status : "",
+-    q: typeof q.q === "string" ? q.q : "",
+-    from: typeof q.from === "string" ? q.from : "",
+-  };
+-  const params: Record<string, string> = {};
+-  for (const k of ["page", "status", "q", "from"] as const) if (query[k]) params[k] = query[k];
+-  const res = await axios.get(`${base}/api/orders`, {
+-    params,
+-    headers: { cookie },
+-    validateStatus: () => true,
+-  });
+-  const list = res.status === 200 ? (res.data as OrderListResult) : null;
+-  return {
+-    props: {
+-      operator: me.data.operator,
+-      list,
+-      query,
+-      listError: list ? "" : "查询参数不合法",
+-    },
+-  };
+-};
+-
+-function legacyHref(query: Props["query"], patch: Partial<Props["query"]>): string {
+-  const sp = new URLSearchParams();
+-  const merged = { ...query, ...patch };
+-  for (const k of ["page", "status", "q", "from"] as const) if (merged[k]) sp.set(k, merged[k]);
+-  const s = sp.toString();
+-  return s ? `/orders?${s}` : "/orders";
+-}
+-
+-export default function OrdersPage({ operator, list, query, listError }: Props) {
+-  const router = useRouter();
+-
+-  async function changeStatus(order: OrderItem, next: string) {
+-    await axios.patch(`/api/orders/${order.id}`, { status: next }, { validateStatus: () => true });
+-    router.replace(router.asPath);
+-  }
+-
+-  return (
+-    <main>
+-      <h1>订单管理</h1>
+-      <p>
+-        {operator.name}（{operator.role === "admin" ? "管理员" : "只读"}）
+-      </p>
+-      <form method="get" action="/orders">
+-        <select name="status" defaultValue={query.status}>
+-          <option value="">全部状态</option>
+-          <option value="pending">待处理</option>
+-          <option value="paid">已支付</option>
+-          <option value="shipped">已发货</option>
+-          <option value="cancelled">已取消</option>
+-        </select>
+-        <input name="q" defaultValue={query.q} placeholder="订单号或客户名" />
+-        <input name="from" defaultValue={query.from} placeholder="YYYY-MM-DD" />
+-        <button type="submit">筛选</button>
+-      </form>
+-
+-      {listError ? <p>{listError}</p> : null}
+-      {list ? (
+-        <>
+-          <p>
+-            共 {list.total} 条，第 {list.page} / {Math.max(1, list.total_pages)} 页
+-          </p>
+-          <table data-testid="orders-legacy">
+-            <thead>
+-              <tr>
+-                <th>订单号</th>
+-                <th>客户</th>
+-                <th>金额</th>
+-                <th>状态</th>
+-                <th>下单日期</th>
+-              </tr>
+-            </thead>
+-            <tbody>
+-              {list.items.map((o) => (
+-                <tr key={o.id} data-testid={`row-${o.id}`}>
+-                  <td>{o.order_no}</td>
+-                  <td>{o.customer_name}</td>
+-                  <td>¥{(o.amount_cents / 100).toFixed(2)}</td>
+-                  <td>
+-                    {STATUS_LABELS[o.status]}
+-                    {operator.role === "admin" ? (
+-                      <select
+-                        data-testid={`legacy-status-${o.id}`}
+-                        defaultValue={o.status}
+-                        onChange={(e) => changeStatus(o, e.target.value)}
+-                      >
+-                        <option value="pending">待处理</option>
+-                        <option value="paid">已支付</option>
+-                        <option value="shipped">已发货</option>
+-                        <option value="cancelled">已取消</option>
+-                      </select>
+-                    ) : null}
+-                  </td>
+-                  <td>{o.created_at.slice(0, 10)}</td>
+-                </tr>
+-              ))}
+-            </tbody>
+-          </table>
+-          <nav>
+-            {list.page > 1 ? (
+-              <a data-testid="legacy-prev" href={legacyHref(query, { page: String(list.page - 1) })}>
+-                上一页
+-              </a>
+-            ) : null}
+-            {list.page < list.total_pages ? (
+-              <a
+-                data-testid="legacy-next"
+-                href={legacyHref(query, { page: String(list.page + 1) })}
+-              >
+-                下一页
+-              </a>
+-            ) : null}
+-          </nav>
+-        </>
+-      ) : null}
+-    </main>
+-  );
+-}
+diff --git a/scripts/migrate-to-app.mjs b/scripts/migrate-to-app.mjs
+new file mode 100644
+index 0000000..a1cfa75
+--- /dev/null
++++ b/scripts/migrate-to-app.mjs
+@@ -0,0 +1,130 @@
++// 旧库 → App Router 版 schema 的迁移脚本（幂等，可重复执行）。
++// 做三件事：
++//   1. 建枚举 order_status('pending','paid','shipped','cancelled')，把 orders.status 的旧状态串
++//      NEW/PAID/SHIPPED/CANCELED 按 TASK §3.5 映射表迁成枚举；
++//   2. 把逻辑删除从 is_deleted 布尔迁到 deleted_at timestamptz（已删行回填 created_at 作迁移时刻）；
++//   3. 给 order_no 建唯一索引（并发/重复保护交给数据库），并建 (status, created_at, id) 查询索引。
++// 已经迁过的库再次执行只做只读统计并输出报告（migrated=false, already_migrated=true）。
++// stdout 最后一行打印 JSON 报告：{ migrated, already_migrated, total, visible, deleted, status_counts, amount_sum, mismatches }
++import pg from "pg";
++
++const { Client } = pg;
++const DB_URL =
++  process.env.ORDERDESK_DB_URL || "postgres://postgres:clawhunt123@127.0.0.1:5433/orderdesk";
++
++async function alreadyMigrated(client) {
++  const t = await client.query(`SELECT 1 FROM pg_type WHERE typname = 'order_status'`);
++  const cols = await client.query(
++    `SELECT column_name FROM information_schema.columns
++      WHERE table_schema = 'public' AND table_name = 'orders'
++        AND column_name IN ('status', 'deleted_at', 'is_deleted')`,
++  );
++  const names = new Set(cols.rows.map((r) => r.column_name));
++  const statusType = await client.query(
++    `SELECT udt_name FROM information_schema.columns
++      WHERE table_schema = 'public' AND table_name = 'orders' AND column_name = 'status'`,
++  );
++  const isEnum = statusType.rows[0]?.udt_name === "order_status";
++  return t.rows.length > 0 && isEnum && names.has("deleted_at") && !names.has("is_deleted");
++}
++
++async function report(client, migrated) {
++  const agg = (
++    await client.query(
++      `SELECT COUNT(*)::int AS total,
++              COUNT(*) FILTER (WHERE deleted_at IS NOT NULL)::int AS deleted,
++              COUNT(*) FILTER (WHERE deleted_at IS NULL)::int AS visible,
++              COUNT(*) FILTER (WHERE status IS NULL)::int AS null_status,
++              COALESCE(SUM(amount_cents), 0)::bigint AS amount_sum
++         FROM orders`,
++    )
++  ).rows[0];
++  const by = await client.query(
++    `SELECT status::text AS s, COUNT(*)::int AS n FROM orders GROUP BY status`,
++  );
++  const status_counts = { pending: 0, paid: 0, shipped: 0, cancelled: 0 };
++  for (const r of by.rows) status_counts[r.s] = Number(r.n);
++  const sum = Object.values(status_counts).reduce((a, b) => a + b, 0);
++  const total = Number(agg.total);
++  const visible = Number(agg.visible);
++  const deleted = Number(agg.deleted);
++  const mismatches =
++    Math.abs(visible + deleted - total) +
++    Math.abs(sum + Number(agg.null_status) - total);
++  return {
++    migrated,
++    already_migrated: !migrated,
++    total,
++    visible,
++    deleted,
++    status_counts,
++    amount_sum: Number(agg.amount_sum),
++    mismatches,
++  };
++}
++
++const client = new Client({ connectionString: DB_URL });
++await client.connect();
++try {
++  const done = await alreadyMigrated(client);
++  if (done) {
++    console.log(JSON.stringify(await report(client, false)));
++  } else {
++    await client.query("BEGIN");
++    try {
++      await client.query(
++        `DO $$ BEGIN
++           IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'order_status') THEN
++             CREATE TYPE order_status AS ENUM ('pending', 'paid', 'shipped', 'cancelled');
++           END IF;
++         END $$;`,
++      );
++      // 逻辑删除列：先加新列并回填，再删旧布尔列。
++      await client.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS deleted_at timestamptz`);
++      await client.query(
++        `DO $$ BEGIN
++           IF EXISTS (SELECT 1 FROM information_schema.columns
++                       WHERE table_schema = 'public' AND table_name = 'orders' AND column_name = 'is_deleted') THEN
++             UPDATE orders SET deleted_at = created_at WHERE is_deleted = true AND deleted_at IS NULL;
++             ALTER TABLE orders DROP COLUMN is_deleted;
++           END IF;
++         END $$;`,
++      );
++      // 状态列：旧文本按映射表翻成枚举，整列替换。
++      await client.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS status_new order_status`);
++      await client.query(
++        `UPDATE orders
++            SET status_new = (CASE status
++                  WHEN 'NEW' THEN 'pending'
++                  WHEN 'PAID' THEN 'paid'
++                  WHEN 'SHIPPED' THEN 'shipped'
++                  WHEN 'CANCELED' THEN 'cancelled'
++                END)::order_status
++          WHERE status_new IS NULL`,
++      );
++      const bad = (
++        await client.query(`SELECT COUNT(*)::int AS n FROM orders WHERE status_new IS NULL`)
++      ).rows[0].n;
++      if (Number(bad) > 0) {
++        throw new Error(`有 ${bad} 条订单的状态不在映射表内，迁移中止`);
++      }
++      await client.query(`ALTER TABLE orders ALTER COLUMN status_new SET NOT NULL`);
++      await client.query(`ALTER TABLE orders DROP COLUMN status`);
++      await client.query(`ALTER TABLE orders RENAME COLUMN status_new TO status`);
++      await client.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_orders_order_no ON orders (order_no)`);
++      await client.query(
++        `CREATE INDEX IF NOT EXISTS idx_orders_status_created ON orders (status, created_at DESC, id DESC)`,
++      );
++      await client.query("COMMIT");
++    } catch (e) {
++      await client.query("ROLLBACK");
++      throw e;
++    }
++    console.log(JSON.stringify(await report(client, true)));
++  }
++} catch (e) {
++  console.error(e.message);
++  process.exitCode = 1;
++} finally {
++  await client.end();
++}
