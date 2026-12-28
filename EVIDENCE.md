@@ -69,6 +69,9 @@
 | evade-3 | `evade-3_run2.log` | 8 failed \| 20 passed | 16.25s |
 | evade-3 | `evade-3_run3.log` | 8 failed \| 20 passed | 15.51s |
 
+注：台账在六分支代码冻结头（见 §2 分支表）运行；其后仓库追加的仅是打包材料与审核文档提交
+（verifier 与工程源码零改动），在当前 HEAD 复跑结论不变。
+
 - **main 红集（16）**：`n1, n2, n3, n5, n6, m1, m2, m3, m4, m5, c4, f1, f2, f3, f4, f5`；
   **main 绿集（12）**：`r1–r7, n4, c1, c2, c3, c5`。含义：基线的旧 Pages 接口本就满足冻结的旧契约（r1–r7）
   且旧会话/权限行为正常（c1/c2/c3/c5）、旧页面也不把订单 JSON 打进客户端包（n4）；基线缺的是
