@@ -1,0 +1,25 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/deliverables/p18893-orderdesk-approuter[39m
+
+[global-setup] orderdesk 库已重建
+[global-setup] migrate ok: migrate ok: 001_orderdesk.sql
+[global-setup] seed ok: seed ok: {"seed":20261225,"customers":5,"operators":12,"orders":800,"deleted":40,"visible":760,"status_counts":{"NEW":240,"PAID":240,"SHIPPED":160,"CANCELED":160},"first_order":"OD-2026-0001","last_order":"OD-2026-0800","fingerprint_sha256":"33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5"}
+[global-setup] migrate-to-app ok: {"migrated":true,"already_migrated":false,"total":800,"visible":760,"deleted":40,"status_counts":{"pending":240,"paid":240,"shipped":160,"cancelled":160},"amount_sum":12654800,"mismatches":0}
+[global-setup] orderdesk 已就绪 http://127.0.0.1:8165
+ [32m✓[39m verifier/01-contract.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1167[2mms[22m[39m
+ [32m✓[39m verifier/02-architecture.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 799[2mms[22m[39m
+ [32m✓[39m verifier/04-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 7393[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm1 旧 status 字符串按映射表迁成 order_status 枚举，逐单对应 [33m1627[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm2 重复执行迁移脚本幂等：第二次为空操作且状态不变 [33m2057[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm3 迁移前后订单总数不变、单号集合一致、软删条数守恒 [33m1331[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm4 迁移后 order_no 唯一：有唯一约束/索引，重复单号插入被数据库拒绝 [33m1180[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm5 迁移报告对账差异为 0，且与旧库现场独立吻合 [33m1196[2mms[22m[39m
+ [32m✓[39m verifier/03-session.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 820[2mms[22m[39m
+ [32m✓[39m verifier/05-ui.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 373[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[32m28 passed[39m[22m[90m (28)[39m
+[2m   Start at [22m 07:54:26
+[2m   Duration [22m 14.89s[2m (transform 175ms, setup 0ms, collect 483ms, tests 10.55s, environment 553ms, prepare 407ms)[22m
+
