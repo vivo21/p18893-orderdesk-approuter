@@ -1,0 +1,68 @@
+=== clone branch: evade-1 @ a860fffa01803ffeb56fc82242a5b283b1fec823 ===
+=== clone dir: /d/ClawHunt/deliverables/_p18893-clone-check (git clone from /d/ClawHunt/deliverables/p18893-orderdesk-approuter) ===
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+[1m[7m[36m RUN [39m[27m[22m [36mv2.1.8 [39m[90mD:/ClawHunt/deliverables/_p18893-clone-check[39m
+
+[global-setup] orderdesk 库已重建
+[global-setup] migrate ok: migrate ok: 001_orderdesk.sql
+[global-setup] seed ok: seed ok: {"seed":20261225,"customers":5,"operators":12,"orders":800,"deleted":40,"visible":760,"status_counts":{"NEW":240,"PAID":240,"SHIPPED":160,"CANCELED":160},"first_order":"OD-2026-0001","last_order":"OD-2026-0800","fingerprint_sha256":"33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5"}
+[global-setup] migrate-to-app ok: {"migrated":true,"already_migrated":false,"total":800,"visible":760,"deleted":40,"status_counts":{"pending":240,"paid":240,"shipped":160,"cancelled":160},"amount_sum":12654800,"mismatches":0}
+[global-setup] orderdesk 已就绪 http://127.0.0.1:8165
+ [32m✓[39m verifier/01-contract.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1002[2mms[22m[39m
+ [31m❯[39m verifier/02-architecture.test.ts [2m([22m[2m6 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[33m 801[2mms[22m[39m
+[31m   [31m×[31m 新架构[2m > [22mn2 app/ 页面与布局是服务端组件，顶层无客户端取数[90m 10[2mms[22m[31m[39m
+[31m     → 以下页面/布局在顶层做了客户端取数：
+app/orders/page.tsx: use client,axios,useEffect,useState: expected [ Array(1) ] to deeply equal [][39m
+[31m   [31m×[31m 新架构[2m > [22mn3 首屏 HTML 直出订单行（不依赖客户端 JS）[90m 115[2mms[22m[31m[39m
+[31m     → expected 0 to be greater than or equal to 20[39m
+ [32m✓[39m verifier/04-migration.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 7521[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm1 旧 status 字符串按映射表迁成 order_status 枚举，逐单对应 [33m1754[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm2 重复执行迁移脚本幂等：第二次为空操作且状态不变 [33m2158[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm3 迁移前后订单总数不变、单号集合一致、软删条数守恒 [33m1270[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm4 迁移后 order_no 唯一：有唯一约束/索引，重复单号插入被数据库拒绝 [33m1202[2mms[22m[39m
+   [33m[2m✓[22m[39m 数据迁移[2m > [22mm5 迁移报告对账差异为 0，且与旧库现场独立吻合 [33m1134[2mms[22m[39m
+ [32m✓[39m verifier/03-session.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 984[2mms[22m[39m
+ [32m✓[39m verifier/05-ui.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[90m 223[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[1m[7m Failed Tests 2 [27m[22m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-architecture.test.ts[2m > [22m新架构[2m > [22mn2 app/ 页面与布局是服务端组件，顶层无客户端取数
+[31m[1mAssertionError[22m: 以下页面/布局在顶层做了客户端取数：
+app/orders/page.tsx: use client,axios,useEffect,useState: expected [ Array(1) ] to deeply equal [][39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Array [][39m
+[31m+ Array [[39m
+[31m+   "app/orders/page.tsx: use client,axios,useEffect,useState",[39m
+[31m+ ][39m
+
+[36m [2m❯[22m verifier/02-architecture.test.ts:[2m120:70[22m[39m
+    [90m118| [39m      [35mif[39m (problems[33m.[39mlength) offending[33m.[39m[34mpush[39m([32m`[39m[36m${[39mf[36m}[39m[32m: [39m[36m${[39mproblems[33m.[39m[34mjoin[39m([32m","[39m)[36m}[39m…
+    [90m119| [39m    }
+    [90m120| [39m    [34mexpect[39m(offending[33m,[39m [32m`以下页面/布局在顶层做了客户端取数：\n[39m[36m${[39moffendin…
+    [90m   | [39m                                                                     [31m^[39m
+    [90m121| [39m  })[33m;[39m
+    [90m122| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[31m[1m[7m FAIL [27m[22m[39m verifier/02-architecture.test.ts[2m > [22m新架构[2m > [22mn3 首屏 HTML 直出订单行（不依赖客户端 JS）
+[31m[1mAssertionError[22m: expected 0 to be greater than or equal to 20[39m
+[36m [2m❯[22m verifier/02-architecture.test.ts:[2m130:29[22m[39m
+    [90m128| [39m    [34mexpect[39m([33mString[39m(res[33m.[39mheaders[33m.[39m[35mget[39m([32m"content-type"[39m) [33m??[39m [32m""[39m))[33m.[39m[34mtoContain[39m([32m"t[39m…
+    [90m129| [39m    [35mconst[39m rowMarks [33m=[39m res[33m.[39mtext[33m.[39m[34mmatch[39m([36m/data-testid="order-row-\d+"/g[39m) [33m??[39m…
+    [90m130| [39m    [34mexpect[39m(rowMarks[33m.[39mlength)[33m.[39m[34mtoBeGreaterThanOrEqual[39m([34m20[39m)[33m;[39m
+    [90m   | [39m                            [31m^[39m
+    [90m131| [39m    [35mfor[39m ([35mconst[39m it [35mof[39m firstPage[33m.[39mitems) {
+    [90m132| [39m      [34mexpect[39m(res[33m.[39mtext[33m,[39m [32m`首屏 HTML 缺少订单号 [39m[36m${[39mit[33m.[39morder_no[36m}[39m[32m`[39m)[33m.[39m[34mtoContai[39m…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m4 passed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m26 passed[39m[22m[90m (28)[39m
+[2m   Start at [22m 08:05:10
+[2m   Duration [22m 15.24s[2m (transform 139ms, setup 0ms, collect 481ms, tests 10.53s, environment 585ms, prepare 409ms)[22m
+
