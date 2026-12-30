@@ -251,7 +251,7 @@ sha256sum -c MANIFEST.sha256
 
 ## 11. 共享文件与分支自有文件（MANIFEST 口径）
 
-- **共享文件（六分支 blob 完全一致，`MANIFEST.sha256` 收录 67 项，排除 MANIFEST 自身）**：
+- **共享文件（六分支 blob 完全一致，`MANIFEST.sha256` 收录 91 项，排除 MANIFEST 自身）**：
   - 代码/配置 14：`.gitattributes`、`.gitignore`、`lib/db.ts`、`lib/domain.ts`、`lib/notify.ts`、
     `lib/validation.ts`、`migrations/001_orderdesk.sql`、`next.config.mjs`、`package.json`、`package-lock.json`、
     `scripts/migrate.js`、`scripts/seed.mjs`、`tsconfig.json`、`vitest.config.ts`；
@@ -261,9 +261,12 @@ sha256sum -c MANIFEST.sha256
   - 补丁 5：`solution/feature.patch`、`alt/feature.patch`、`evidence/evasion/evade-{1,2,3}.patch`；
   - 原始日志 24：`evidence/raw/` 下 18 份台账日志（main 1 + solution-ref 3 + alt-ref 3 + evade 9 +
     seed 2）+ 6 份克隆日志。
-  - 双跑证据 10（订单消息 #6193 新增）：`evidence/dual-run/dual-run-old-new.mjs`、
+  - 双跑证据 33：订单消息 #6193 的 10 项（`evidence/dual-run/dual-run-old-new.mjs`、
     `20-groups-report.json`、`20-groups-summary.md`、`ORDER-MESSAGE-6193.md` + `evidence/dual-run/raw/` 6 份日志
-    （`seed-and-migrate.log`、`old-build.log`、`old-server.log`、`new-build.log`、`new-server.log`、`migrate-to-app.log`）。
+    `seed-and-migrate.log`、`old-build.log`、`old-server.log`、`new-build.log`、`new-server.log`、`migrate-to-app.log`）
+    + #6435 新增 23 项（`ORDER-MESSAGE-6435.md`、`linux-arm64-node24/` 下两次运行的报告、摘要、各 6 份原始日志、
+    控制台日志、残留检查、验证记录与 Actions 元数据）；
+  - CI 工作流 1：`.github/workflows/linux-arm64-node24-dualrun.yml`。
 - **判分资产聚合哈希**：`verifier/` 8 文件 + `scripts/migrate.js` + `scripts/seed.mjs`（共 10 文件），
   按路径排序，每个文件更新 `sha256(path) || 0x00 || sha256(内容)`，聚合 sha256 =
   `6aa0603b34880a1e2ec1b3c36aee4aa214e5d8b851d18f2f936817bd8241beb5`；六分支同 blob。
@@ -344,3 +347,38 @@ sha256sum -c MANIFEST.sha256
   §11 其余差异逐条证据索引见 `evidence/dual-run/ORDER-MESSAGE-6193.md` §4。
 - **复跑**：`npm ci && node evidence/dual-run/dual-run-old-new.mjs`（需 PG 17.6@5433、8165 空闲；
   脚本自动重建 `orderdesk_dualrun`，失败时 exit 1）。
+
+## 13. 订单消息 #6435 补件：Linux ARM64 / Node 24 进程管理修订与连续两次运行（2026-12-30）
+
+- **反馈核实**：原 `stopServer` 在 POSIX 只对 `npm start` 父进程发 SIGTERM 后固定等待 1.2 s，
+  不等待子进程退出与 8165 端口释放，Next 子进程会继续占端口，新版启动 EADDRINUSE；失败路径
+  也没有统一回收。买家指出的缺陷属实。
+- **修订提交**：`main` @ `811f92a64a4fcef60b17e0aa20d0f502c56bc716`（脚本
+  `evidence/dual-run/dual-run-old-new.mjs`、工作流 `.github/workflows/linux-arm64-node24-dualrun.yml`、
+  `SELF-CHECK.md §10` 与 `MANIFEST.sha256`）；其后仅追加本证据与文档提交，脚本、业务代码与
+  verifier 判分资产未再改动。
+- **修订要点**：直接 `spawn(node, node_modules/next/dist/bin/next start -p PORT)` 管理 Next 服务本体；
+  POSIX 独立进程组，SIGTERM→等待退出/进程组清空→必要时 SIGKILL 整组；启动前后探测端口，
+  旧服务停止后等待 8165 释放再启动新版；`ACTIVE_SERVERS` + `finally`/`catch`/信号处理回收本次启动的
+  进程；`--reuse-workdir` 成功时保留 workdir；报告 `lifecycle`/`env.arch`/`env.postgres` 留痕。
+- **干净环境**：GitHub Actions run `52729062567`（headSha `811f92a…`，success），
+  `ubuntu-24.04-arm`（`aarch64`），Node `v24.24.0`，npm `11.21.3`，Next.js 15.5.31，React 19.0.0，
+  PostgreSQL `17.6 (Debian 17.6-2.pgdg13+1)`；调用目录与复用 workdir 各做一次全新 `git clone` + `npm ci`。
+- **连续两次运行**（同一干净 workdir，`--reuse-workdir --skip-npm-ci`）：
+  - Run 1：exit 0；旧版 `main@811f92a64a4f`（pagesApi=true/appApi=false）pid 3087，
+    新版 `solution-ref@de034a44a73c`（pagesApi=false/appApi=true）pid 3335；两侧均
+    `exited=true / processGroupGone=true / portReleasedAfterStop=true / forcedKill=false`；
+    `portFreeBeforeOldStart / portFreeBeforeNewStart / portFreeAfterExit = true`；
+    **20/20 组相等，状态码 20/20，响应体 20/20，4736 叶子字段、602 key 集合、20 数组长度，差异 0**；
+    `run1_residual_port_8165=NO`、`run1_residual_next_process=NO`。
+  - Run 2：exit 0；旧版 pid 3638、新版 pid 3903；同样全部退出与端口释放；
+    同样的 20/20、4736 字段、差异 0；`run2_residual_port_8165=NO`、`run2_residual_next_process=NO`。
+  - 两次运行的 `groups` 与 `summary` 逐字段完全一致；seed 指纹
+    `33b5d30f…f8d5`；迁移前/旧版取数后/迁移后 800 单快照 SHA-256 三值均为 `4199f9ab…cf5b3`；
+    迁移报告 `mismatches=0`。
+- **证据文件**：`evidence/dual-run/linux-arm64-node24/verify.txt`（环境、两次完整控制台、断言与残留检查）、
+  `run1/20-groups-report.json`、`run2/20-groups-report.json`、`run1/20-groups-summary.md`、
+  `run2/20-groups-summary.md`、`run1/raw/`、`run2/raw/`（每次 6 份原始日志）、`run1-console.log`、
+  `run2-console.log`、`ps-run1.log`、`ps-run2.log`、`github-actions-run.json`；
+  说明见 `evidence/dual-run/ORDER-MESSAGE-6435.md`。
+- **AC3 复核依据**：见 `SELF-CHECK.md §10` 脱敏摘要；实际仅有 AI/自动化复核，**没有独立人类工程师复核或签字**。
