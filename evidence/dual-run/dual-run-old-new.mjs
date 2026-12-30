@@ -361,10 +361,23 @@ async function captureAll(baseUrl, cookie, branchName) {
 }
 
 function checkBranchExists(name) {
-  spawnSync("git", ["rev-parse", "--verify", `refs/heads/${name}`], { cwd: REPO_ROOT, encoding: "utf8" });
-  const res = spawnSync("git", ["rev-parse", "--verify", `${name}^{commit}`], { cwd: REPO_ROOT, encoding: "utf8" });
-  if (res.status !== 0) throw new Error("仓库里找不到分支: " + name);
-  return res.stdout.trim();
+  // 本地仓库直接有 refs/heads/<name>；全新克隆通常只有默认分支的本地 ref，
+  // 其余分支在 refs/remotes/origin/<name>，两种形态都接受。
+  const candidates = [`refs/heads/${name}`, `refs/remotes/origin/${name}`, `${name}^{commit}`];
+  for (const ref of candidates) {
+    const res = spawnSync("git", ["rev-parse", "--verify", ref], { cwd: REPO_ROOT, encoding: "utf8" });
+    if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
+  }
+  throw new Error("仓库里找不到分支: " + name);
+}
+
+function cloneSource() {
+  // 如果调用目录自己有 origin（例如用户刚 git clone 下来的仓库），直接从 origin 克隆，
+  // 保证 solution-ref/alt-ref/evade-* 等远端分支在临时工作区可见；
+  // 本地裸仓库式工作区没有 origin 时，退回从本地路径克隆。
+  const res = spawnSync("git", ["remote", "get-url", "origin"], { cwd: REPO_ROOT, encoding: "utf8" });
+  if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
+  return REPO_ROOT;
 }
 
 function writeSummaryMarkdown(report, file) {
@@ -410,7 +423,7 @@ async function main() {
     gitIn(ARGS.workdir, ["checkout", ARGS.old]);
     log("复用既有 workdir，切回旧版分支");
   } else {
-    runSync("git", ["clone", "--no-hardlinks", REPO_ROOT, ARGS.workdir], { cwd: path.dirname(ARGS.workdir) });
+    runSync("git", ["clone", "--no-hardlinks", cloneSource(), ARGS.workdir], { cwd: path.dirname(ARGS.workdir) });
   }
 
   // 2. 装一次依赖（两分支 package-lock 相同）
