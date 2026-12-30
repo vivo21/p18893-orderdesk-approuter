@@ -1,19 +1,20 @@
-# MANIFEST.sha256 — 六分支逐字节一致的交付文件（排除 37 个分支自有文件与 MANIFEST 自身）
-# 生成: sha256(工作区共享文件原始字节，含 evidence/raw 24 个原始台账、evidence/dual-run 10 个双跑证据与 5 张补丁；.gitattributes 的 * -text 关闭转换，blob=磁盘字节)。
-# 覆盖: 共享代码/配置 14 + verifier 8 + 文档 6 + 补丁 5 + evidence/raw 24 + evidence/dual-run 10 = 67 项。分支自有文件 git-blob 表见 EVIDENCE.md §11。
+# MANIFEST.sha256 — 六分支逐字节一致的交付文件（排除分支自有文件与 MANIFEST 自身）
+# 生成: sha256(工作区共享文件原始字节；.gitattributes 的 * -text 关闭换行转换，blob=磁盘字节)。
+# 覆盖: 68 项 = 共享代码/配置 + verifier + 文档 + 补丁 + evidence/raw + evidence/dual-run + CI 工作流。
 # 校验: sha256sum -c MANIFEST.sha256
 705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da *.gitattributes
-c27e4ec3fbc770001569653d5353035ac6a79e31a5ebf2055d0b0bf7fde4fda7 *.gitignore
+be14a9abfbff8e197bf36b476e974c7b1dcd53eec30a7b5b6581eabe1357a57d *.github/workflows/linux-arm64-node24-dualrun.yml
+8c753d9a99996b4d886766a8c2d486b0d9d74435c7b5b6be70ff57d2a3820046 *.gitignore
 a9308fa328644d9139ac96a31ff47fa9abddca9eb7ff2b29aafe9d864af91866 *EVIDENCE.md
 5291ffb15cdd3aa005479934ac65016a2c27a6c238444e6768bd6f18c510e99d *README.md
-8c3d75d64c01a3f99693aaa65baa31672aeb068cea13c6b519e53d3b43476efa *SELF-CHECK.md
+b614e75ef4d01e301544ecb38c9306e22c1ef17ceef8615c8a4977f9899872e4 *SELF-CHECK.md
 2923f6a62ba6b7da486817b0411c117ab58748d52fa33a51f5f7a548cd541c29 *SOURCES.md
 cac9da4ef70b73950caf2306f7dd614489b8f27442d8712b3eacec3f09ef4dd5 *TASK.md
 0a2bec92eb6f06f66a63a873575a070e8f772f65ef507b0c991614cc212f5fb2 *alt/feature.patch
 0f392febcc7da9ef9e26184bc76d5e91c7d4b4947f0015b24d447e9cbd195c44 *evidence/dual-run/20-groups-report.json
 021a21b0f2098c29706efd2577c904212310b5a92d310081f5338585d8bf5012 *evidence/dual-run/20-groups-summary.md
 4e838114b3877a032051af60991674df2a8d5f1d920b8b9bbbc828ac3c724139 *evidence/dual-run/ORDER-MESSAGE-6193.md
-ccb01bd3d136ad2d6d39cccace33b89dddf6c9e9ec4bdd88cdcec31b1b7ba93c *evidence/dual-run/dual-run-old-new.mjs
+6b719feebbc9785de90d7b01014cd7631a65073dbf81a075d5925b31ba4e2d42 *evidence/dual-run/dual-run-old-new.mjs
 2177513085154716857378196ade92c8df2e8356e8fd05590ede14611732f6b8 *evidence/dual-run/raw/migrate-to-app.log
 b718af0e0f9d9c22f54b64c6dd4a20f458a35b5dd31d9ee0ec38fdcd81e8c5ab *evidence/dual-run/raw/new-build.log
 4a57fc8596bedd23a63cef3a593f676c20d80cad94e4ee53f32773cd8b7d8062 *evidence/dual-run/raw/new-server.log

@@ -18,6 +18,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import net from "node:net";
 import crypto from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -250,21 +251,103 @@ function deepDiff(a, b, at, out, stats) {
   if (a !== b) out.push({ path: at, kind: "value", old: a, new: b });
 }
 
+const ACTIVE_SERVERS = new Set();
+let SHUTTING_DOWN = false;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// 端口探测：127.0.0.1 与 ::1 任一可连上即视为占用。
+function isPortInUse(port) {
+  const probe = (host) =>
+    new Promise((resolve) => {
+      const socket = net.connect({ port, host });
+      let settled = false;
+      const finish = (inUse) => {
+        if (settled) return;
+        settled = true;
+        socket.destroy();
+        resolve(inUse);
+      };
+      socket.setTimeout(800);
+      socket.once("connect", () => finish(true));
+      socket.once("timeout", () => finish(false));
+      socket.once("error", () => finish(false));
+    });
+  return Promise.all(["127.0.0.1", "::1"].map(probe)).then((rs) => rs.some(Boolean));
+}
+
+async function waitForPortFree(port, timeoutMs = 30000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    if (!(await isPortInUse(port))) return true;
+    await sleep(200);
+  }
+  return !(await isPortInUse(port));
+}
+
+async function assertPortFree(port, when) {
+  if (await isPortInUse(port)) {
+    throw new Error(`端口 ${port} 已被其他进程占用（${when}）；请先释放后再运行（脚本只回收本次启动的服务）`);
+  }
+}
+
+function waitForExit(child, timeoutMs) {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      child.removeListener("exit", onExit);
+      resolve(false);
+    }, timeoutMs);
+    const onExit = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(true);
+    };
+    child.once("exit", onExit);
+  });
+}
+
+function posixGroupAlive(pgid) {
+  if (process.platform === "win32") return false;
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch (e) {
+    return Boolean(e && e.code === "EPERM");
+  }
+}
+
+async function waitGroupGone(pgid, timeoutMs) {
+  if (process.platform === "win32") return true;
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeoutMs) {
+    if (!posixGroupAlive(pgid)) return true;
+    await sleep(150);
+  }
+  return !posixGroupAlive(pgid);
+}
+
 function waitForHealth(baseUrl, child, logStream, timeoutMs = 90000) {
   return new Promise((resolve, reject) => {
     const t0 = Date.now();
     let done = false;
     const timer = setInterval(async () => {
       if (done) return;
-      if (child.exitCode !== null) {
+      if (child.exitCode !== null || child.signalCode !== null) {
         done = true;
         clearInterval(timer);
-        reject(new Error("服务提前退出 exit=" + child.exitCode));
+        reject(new Error("服务提前退出 exit=" + child.exitCode + " signal=" + child.signalCode));
         return;
       }
       try {
         const r = await fetch(baseUrl + "/api/health", { signal: AbortSignal.timeout(2000) });
-        if (r.ok) {
+        if (r.ok && !done) {
           done = true;
           clearInterval(timer);
           resolve();
@@ -284,28 +367,133 @@ function waitForHealth(baseUrl, child, logStream, timeoutMs = 90000) {
 function startServer(cwd, env, logFile) {
   const stream = fs.createWriteStream(logFile, { flags: "a" });
   stream.write(`\n=== start ${new Date().toISOString()} ===\n`);
-  const child = spawn(npmBin(), ["start", "--", "-p", String(ARGS.port)], {
+  const nextBin = path.join(cwd, "node_modules", "next", "dist", "bin", "next");
+  if (!fs.existsSync(nextBin)) {
+    stream.end();
+    throw new Error("找不到 Next 服务入口（未安装依赖）: " + nextBin);
+  }
+  const startedAt = new Date().toISOString();
+  // 直接启动并管理 Next 服务本体（不经过 npm 父进程）；POSIX 下放入独立进程组，
+  // 停止时可完整回收本次启动的整棵进程树（含 Next 可能派生的子进程）。
+  const child = spawn(process.execPath, [nextBin, "start", "-p", String(ARGS.port)], {
     cwd,
     env,
-    shell: process.platform === "win32",
+    detached: process.platform !== "win32",
+    shell: false,
     stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout.on("data", (d) => stream.write(d));
   child.stderr.on("data", (d) => stream.write(d));
-  return { child, stream };
+  const srv = {
+    child,
+    stream,
+    port: ARGS.port,
+    pid: child.pid,
+    command: `${process.execPath} ${nextBin} start -p ${ARGS.port}`,
+    startedAt,
+    stoppedAt: null,
+    exited: false,
+    groupGone: false,
+    forcedKill: false,
+    portFreedAfterStop: false,
+  };
+  ACTIVE_SERVERS.add(srv);
+  log(`start pid=${child.pid} port=${ARGS.port} cmd=node next start`);
+  return srv;
 }
 
-function stopServer(srv) {
-  const { child, stream } = srv;
-  if (child.exitCode === null) {
-    if (process.platform === "win32") {
-      spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { encoding: "utf8" });
-    } else {
-      child.kill("SIGTERM");
+async function stopServer(srv) {
+  const { child, stream, port, pid } = srv;
+  const directAlive = child.exitCode === null && child.signalCode === null;
+  let forced = false;
+  if (process.platform === "win32") {
+    if (directAlive) {
+      spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { encoding: "utf8" });
+    }
+    await waitForExit(child, 10000);
+  } else {
+    if (directAlive || posixGroupAlive(pid)) {
+      // 先向整个进程组发 SIGTERM，并直接向服务子进程补一次 SIGTERM。
+      try {
+        process.kill(-pid, "SIGTERM");
+      } catch (e) {
+        if (e.code !== "ESRCH") log(`向进程组 ${pid} 发送 SIGTERM 失败: ${e.message}`);
+      }
+      if (directAlive) {
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          // 已退出
+        }
+      }
+      const exited = await waitForExit(child, 8000);
+      const groupGone = await waitGroupGone(pid, 8000);
+      if (!exited || !groupGone) {
+        forced = true;
+        try {
+          process.kill(-pid, "SIGKILL");
+        } catch (e) {
+          if (e.code !== "ESRCH") log(`向进程组 ${pid} 发送 SIGKILL 失败: ${e.message}`);
+        }
+        if (child.exitCode === null && child.signalCode === null) {
+          try {
+            child.kill("SIGKILL");
+          } catch {
+            // 已退出
+          }
+        }
+        await waitForExit(child, 5000);
+        await waitGroupGone(pid, 5000);
+      }
     }
   }
-  stream.end(`\n=== stop ${new Date().toISOString()} ===\n`);
-  return new Promise((r) => setTimeout(r, 1200));
+  const portFreed = await waitForPortFree(port, 30000);
+  const exited = child.exitCode !== null || child.signalCode !== null;
+  const groupGone = process.platform === "win32" ? true : !posixGroupAlive(pid);
+  srv.stoppedAt = new Date().toISOString();
+  srv.exited = exited;
+  srv.groupGone = groupGone;
+  srv.forcedKill = forced;
+  srv.portFreedAfterStop = portFreed;
+  if (stream && !stream.writableEnded) {
+    await new Promise((resolve) =>
+      stream.end(
+        `\n=== stop ${new Date().toISOString()} exited=${exited} groupGone=${groupGone} forcedKill=${forced} portReleased=${portFreed} ===\n`,
+        resolve
+      )
+    );
+  }
+  ACTIVE_SERVERS.delete(srv);
+  log(`stop pid=${pid} exited=${exited} groupGone=${groupGone} forcedKill=${forced} portReleased=${portFreed}`);
+  return exited && groupGone && portFreed;
+}
+
+async function cleanupActiveServers(reason) {
+  const servers = [...ACTIVE_SERVERS];
+  if (!servers.length) return true;
+  log(`${reason}: 回收 ${servers.length} 个仍在本脚本管理下的服务进程`);
+  let allClean = true;
+  for (const srv of servers) {
+    try {
+      const clean = await stopServer(srv);
+      if (!clean) allClean = false;
+    } catch (e) {
+      allClean = false;
+      log(`${reason}: 停止 pid=${srv.pid} 失败: ${e.message}`);
+    }
+  }
+  return allClean;
+}
+
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, () => {
+    if (SHUTTING_DOWN) return;
+    SHUTTING_DOWN = true;
+    log(`收到 ${sig}，开始回收本次启动的服务进程`);
+    cleanupActiveServers(`signal ${sig}`)
+      .catch((e) => log(`signal 清理失败: ${e.message}`))
+      .finally(() => process.exit(130));
+  });
 }
 
 async function login(baseUrl) {
@@ -387,11 +575,17 @@ function writeSummaryMarkdown(report, file) {
   lines.push(`- 生成时间：${report.generatedAt}`);
   lines.push(`- 旧版分支：\`${report.branches.old.name}\` @ \`${report.branches.old.commit}\``);
   lines.push(`- 新版分支：\`${report.branches.new.name}\` @ \`${report.branches.new.commit}\``);
-  lines.push(`- 环境：Node ${report.env.node} / npm ${report.env.npm} / Next ${report.env.next} / PostgreSQL 17.6`);
+  lines.push(`- 环境：${report.env.platform}/${report.env.arch} / Node ${report.env.node} / npm ${report.env.npm} / Next ${report.env.next} / PostgreSQL ${report.env.postgres}`);
   lines.push(`- 种子：SEED=${report.env.seed}；seed fingerprint \`${report.seed.fingerprint}\``);
   lines.push(`- 全量订单快照哈希（迁移前 / 迁移前复取 / 迁移后）：\`${report.dataSnapshot.preSha256}\` / \`${report.dataSnapshot.midSha256}\` / \`${report.dataSnapshot.postSha256}\`；三值相等=${report.dataSnapshot.allEqual}`);
   lines.push(`- 汇总：${report.summary.groupsEqual}/${report.summary.groups} 组完全相等；状态码相等 ${report.summary.statusEqual}/${report.summary.groups}；响应体逐字段相等 ${report.summary.bodyEqual}/${report.summary.groups}；比较叶子字段 ${report.summary.leafFieldsCompared} 个；差异 ${report.summary.mismatches} 条。`);
   lines.push(`- 响应头：媒体类型（application/json）相等 ${report.summary.contentTypeEqual}/${report.summary.groups}；原始 content-type 字符串完全相等 ${report.summary.contentTypeRawEqual}/${report.summary.groups}（旧版 Pages API 为 \`application/json; charset=utf-8\`，新版 App Router 为 \`application/json\`；仅 charset 参数呈现不同，JSON 正文字段不受影响，报告每组 headerNotes 记录原始值）。`);
+  if (report.lifecycle) {
+    const o = report.lifecycle.oldServer || {};
+    const n = report.lifecycle.newServer || {};
+    lines.push(`- 服务切换：旧版 pid ${o.pid ?? "-"} 启动→停止于 ${o.startedAt ?? "-"} / ${o.stoppedAt ?? "-"}（exited=${o.exited}，进程组清空=${o.processGroupGone}，端口已释放=${o.portReleasedAfterStop}）；新版 pid ${n.pid ?? "-"} 启动→停止于 ${n.startedAt ?? "-"} / ${n.stoppedAt ?? "-"}（exited=${n.exited}，进程组清空=${n.processGroupGone}，端口已释放=${n.portReleasedAfterStop}）；启动旧版前端口空闲=${report.lifecycle.portFreeBeforeOldStart}；启动新版前端口空闲=${report.lifecycle.portFreeBeforeNewStart}；退出前端口空闲=${report.lifecycle.portFreeAfterExit}；两版实现结构切换=${report.lifecycle.switchedBranchImplementation}。`);
+    lines.push(`- 进程管理：${report.lifecycle.managedBy}`);
+  }
   lines.push("");
   lines.push("| 组 | 类别 | 请求 | 旧状态 | 新状态 | 旧 total / total_pages / items | 新 total / total_pages / items | 叶子字段比较 | 差异 | 结论 |");
   lines.push("|---|---|---|---|---|---|---|---|---|---|");
@@ -418,6 +612,33 @@ async function main() {
   const newCommit = checkBranchExists(ARGS.new);
   log(`旧版 ${ARGS.old}@${oldCommit.slice(0, 12)} / 新版 ${ARGS.new}@${newCommit.slice(0, 12)}`);
 
+  const lifecycle = {
+    managedBy:
+      "直接管理 Next 服务子进程（node node_modules/next/dist/bin/next start -p PORT，不经过 npm 父进程）；POSIX 下独立进程组，SIGTERM→等待退出→必要时 SIGKILL 回收整组；停止后等待端口释放",
+    port: ARGS.port,
+    oldServer: null,
+    newServer: null,
+    portFreeBeforeOldStart: false,
+    portFreeBeforeNewStart: false,
+    portFreeAfterExit: false,
+    switchedBranchImplementation: false,
+  };
+  const lifecycleView = (srv) =>
+    srv
+      ? {
+          pid: srv.pid,
+          command: srv.command,
+          startedAt: srv.startedAt,
+          stoppedAt: srv.stoppedAt,
+          exited: srv.exited,
+          processGroupGone: srv.groupGone,
+          forcedKill: srv.forcedKill,
+          portReleasedAfterStop: srv.portFreedAfterStop,
+        }
+      : null;
+  let pgVersion = "";
+
+  try {
   // 1. 从本仓库克隆一份独立工作区（不动调用目录的工作树）；--reuse-workdir 时复用既有克隆
   if (reuseExisting) {
     gitIn(ARGS.workdir, ["checkout", ARGS.old]);
@@ -435,6 +656,7 @@ async function main() {
 
   // 3. 重建临时库并装入旧版 schema + 确定性 seed
   await recreateDb(ARGS.dbUrl);
+  pgVersion = (await withPg(ARGS.dbUrl, (c) => c.query("SHOW server_version"))).rows[0].server_version;
   runSync(process.execPath, ["scripts/migrate.js"], { cwd: ARGS.workdir, env, logFile: path.join(RAW_DIR, "seed-and-migrate.log") });
   const seedStdout = runSync(process.execPath, ["scripts/seed.mjs"], { cwd: ARGS.workdir, env, logFile: path.join(RAW_DIR, "seed-and-migrate.log") });
   const seedLine = seedStdout.split(/\r?\n/).reverse().find((l) => l.includes("fingerprint_sha256")) || "";
@@ -453,6 +675,8 @@ async function main() {
   const oldNextDir = path.join(ARGS.workdir, ".next");
   if (fs.existsSync(oldNextDir)) fs.renameSync(oldNextDir, path.join(ARGS.workdir, `.next-prev-${STAMP}`));
   runNpm(ARGS.workdir, ["run", "build"], path.join(RAW_DIR, "old-build.log"), { NEXT_TELEMETRY_DISABLED: "1" });
+  await assertPortFree(ARGS.port, "启动旧版前");
+  lifecycle.portFreeBeforeOldStart = true;
   const oldSrv = startServer(ARGS.workdir, env, path.join(RAW_DIR, "old-server.log"));
   const baseUrl = `http://127.0.0.1:${ARGS.port}`;
   let oldLogin, oldResponses;
@@ -463,7 +687,9 @@ async function main() {
     log(`旧版登录 200，cookie HttpOnly=${oldLogin.httpOnly}`);
     oldResponses = await captureAll(baseUrl, oldLogin.cookie, ARGS.old);
   } finally {
-    await stopServer(oldSrv);
+    const clean = await stopServer(oldSrv);
+    lifecycle.oldServer = lifecycleView(oldSrv);
+    if (!clean) throw new Error("旧版服务停止后仍有进程残留或端口未释放");
   }
   const midSnapshot = await ordersSnapshot(ARGS.dbUrl, "legacy");
 
@@ -488,6 +714,8 @@ async function main() {
     fs.renameSync(nextDir, aside);
   }
   runNpm(ARGS.workdir, ["run", "build"], path.join(RAW_DIR, "new-build.log"), { NEXT_TELEMETRY_DISABLED: "1" });
+  await assertPortFree(ARGS.port, "启动新版前");
+  lifecycle.portFreeBeforeNewStart = true;
   const newSrv = startServer(ARGS.workdir, env, path.join(RAW_DIR, "new-server.log"));
   let newLogin, newResponses;
   try {
@@ -497,8 +725,13 @@ async function main() {
     log(`新版登录 200，cookie HttpOnly=${newLogin.httpOnly}`);
     newResponses = await captureAll(baseUrl, newLogin.cookie, ARGS.new);
   } finally {
-    await stopServer(newSrv);
+    const clean = await stopServer(newSrv);
+    lifecycle.newServer = lifecycleView(newSrv);
+    if (!clean) throw new Error("新版服务停止后仍有进程残留或端口未释放");
   }
+  lifecycle.portFreeAfterExit = await waitForPortFree(ARGS.port, 30000);
+  lifecycle.switchedBranchImplementation = Boolean(oldHasPagesApi && !oldHasAppApi && newHasAppApi && !newHasPagesApi);
+  if (!lifecycle.portFreeAfterExit) throw new Error(`退出前端口 ${ARGS.port} 仍未释放`);
 
   // 7. 逐组逐字段比较
   const groups = GROUPS.map((g, i) => {
@@ -562,9 +795,13 @@ async function main() {
       next: pkg.dependencies.next,
       react: pkg.dependencies.react,
       platform: process.platform,
+      arch: process.arch,
+      osRelease: os.release(),
+      postgres: pgVersion,
       seed: 20261225,
       dbUrlDatabase: new URL(ARGS.dbUrl).pathname.replace(/^\//, ""),
     },
+    lifecycle,
     seed: { fingerprint: seedJson.fingerprint_sha256, line: seedLine.trim(), summary: seedJson },
     migration: { report: migrateJson, lastLine: migrateLine.trim() },
     dataSnapshot: {
@@ -607,19 +844,31 @@ async function main() {
   log(`报告写入 ${reportPath}`);
   log(`汇总 ${report.summary.groupsEqual}/${report.summary.groups} 组相等；叶子字段 ${report.summary.leafFieldsCompared} 个；差异 ${report.summary.mismatches} 条`);
 
-  if (!ARGS.keepWorkdir) {
+  if (!ARGS.keepWorkdir && !ARGS.reuseWorkdir) {
     try {
       fs.rmSync(ARGS.workdir, { recursive: true, force: true });
     } catch (e) {
       log("清理 workdir 失败（保留现场）: " + e.message);
     }
+  } else {
+    log(`保留 workdir（keep-workdir=${ARGS.keepWorkdir} / reuse-workdir=${ARGS.reuseWorkdir}）: ${ARGS.workdir}`);
   }
   if (report.summary.groupsEqual !== GROUPS.length || report.summary.mismatches !== 0) {
     process.exitCode = 1;
   }
+  } finally {
+    await cleanupActiveServers("main 收尾");
+    const finalFree = await waitForPortFree(ARGS.port, 30000);
+    if (!finalFree) log(`WARN: 收尾时端口 ${ARGS.port} 仍被占用（只回收本脚本启动的进程）`);
+  }
 }
 
-main().catch((e) => {
+main().catch(async (e) => {
   console.error("[dual-run] FAILED:", e && e.stack ? e.stack : e);
+  try {
+    await cleanupActiveServers("failure");
+  } catch (cleanupError) {
+    console.error("[dual-run] cleanup failed:", cleanupError && cleanupError.message ? cleanupError.message : cleanupError);
+  }
   process.exitCode = 1;
 });
