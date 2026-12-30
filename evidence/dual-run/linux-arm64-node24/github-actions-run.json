@@ -1,0 +1,13 @@
+{
+  "conclusion": "success",
+  "createdAt": "2026-12-30T10:16:38Z",
+  "databaseId": 52729062567,
+  "event": "workflow_dispatch",
+  "headBranch": "main",
+  "headSha": "811f92a64a4fcef60b17e0aa20d0f502c56bc716",
+  "startedAt": "2026-12-30T10:16:38Z",
+  "status": "completed",
+  "updatedAt": "2026-12-30T10:18:31Z",
+  "url": "https://github.com/vivo21/p18893-orderdesk-approuter/actions/runs/52729062567",
+  "workflowName": "linux-arm64-node24-dualrun"
+}

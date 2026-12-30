@@ -1,20 +1,43 @@
 # MANIFEST.sha256 — 六分支逐字节一致的交付文件（排除分支自有文件与 MANIFEST 自身）
 # 生成: sha256(工作区共享文件原始字节；.gitattributes 的 * -text 关闭换行转换，blob=磁盘字节)。
-# 覆盖: 68 项 = 共享代码/配置 + verifier + 文档 + 补丁 + evidence/raw + evidence/dual-run + CI 工作流。
+# 覆盖: 91 项 = 共享代码/配置 + verifier + 文档 + 补丁 + evidence/raw + evidence/dual-run + CI 工作流。
 # 校验: sha256sum -c MANIFEST.sha256
 705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da *.gitattributes
 be14a9abfbff8e197bf36b476e974c7b1dcd53eec30a7b5b6581eabe1357a57d *.github/workflows/linux-arm64-node24-dualrun.yml
 8c753d9a99996b4d886766a8c2d486b0d9d74435c7b5b6be70ff57d2a3820046 *.gitignore
-a9308fa328644d9139ac96a31ff47fa9abddca9eb7ff2b29aafe9d864af91866 *EVIDENCE.md
-5291ffb15cdd3aa005479934ac65016a2c27a6c238444e6768bd6f18c510e99d *README.md
-b614e75ef4d01e301544ecb38c9306e22c1ef17ceef8615c8a4977f9899872e4 *SELF-CHECK.md
+b54157936c279e4ab6acba55021164570206265d7b6f3d28a5308535d4c35433 *EVIDENCE.md
+0fe57596969575becf14db2a6f0076effe8943430bff8a863c7b1a6906e54797 *README.md
+1bc264858868b9a56988adcb2d61ee990b458ecfa36760a0003cfef6c4f3c40d *SELF-CHECK.md
 2923f6a62ba6b7da486817b0411c117ab58748d52fa33a51f5f7a548cd541c29 *SOURCES.md
-cac9da4ef70b73950caf2306f7dd614489b8f27442d8712b3eacec3f09ef4dd5 *TASK.md
+c0837ecb01c5e0b969874551dc45aba5b0175dded2f87dfb1e39a85b4d0622b2 *TASK.md
 0a2bec92eb6f06f66a63a873575a070e8f772f65ef507b0c991614cc212f5fb2 *alt/feature.patch
 0f392febcc7da9ef9e26184bc76d5e91c7d4b4947f0015b24d447e9cbd195c44 *evidence/dual-run/20-groups-report.json
 021a21b0f2098c29706efd2577c904212310b5a92d310081f5338585d8bf5012 *evidence/dual-run/20-groups-summary.md
 4e838114b3877a032051af60991674df2a8d5f1d920b8b9bbbc828ac3c724139 *evidence/dual-run/ORDER-MESSAGE-6193.md
+19e474422c6432a1a940c613f9ed7de0a234eafab7d286cb5ac7cde18dedc60f *evidence/dual-run/ORDER-MESSAGE-6435.md
 6b719feebbc9785de90d7b01014cd7631a65073dbf81a075d5925b31ba4e2d42 *evidence/dual-run/dual-run-old-new.mjs
+0e176aafd9806c986551eceb237a5826434763df96fe7f7fc2741345d6e844bc *evidence/dual-run/linux-arm64-node24/github-actions-run.json
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *evidence/dual-run/linux-arm64-node24/ps-run1.log
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 *evidence/dual-run/linux-arm64-node24/ps-run2.log
+fc864a615c14c3b8cd5c249aa7283e4e918310d56c715a087f1fe5c4122fbadf *evidence/dual-run/linux-arm64-node24/run1-console.log
+b7a27fd4ab6aff461d41f7b828e96ad9c95f499d57901f08bf750eb9e8e978dc *evidence/dual-run/linux-arm64-node24/run1/20-groups-report.json
+0dfdbac4563ef7af4d0bf9c6b5a99e61871a4318cb7658e1c817403c1fc04e0c *evidence/dual-run/linux-arm64-node24/run1/20-groups-summary.md
+23c7d745e9691db45281cac89b8b868f6433095e97cf6c87b2350f26c8bf2af0 *evidence/dual-run/linux-arm64-node24/run1/raw/migrate-to-app.log
+25a4bcc9c8bca87104bf07bdf48e656bd4bb0d3a3dad3348cdc7e3b82d7e204a *evidence/dual-run/linux-arm64-node24/run1/raw/new-build.log
+d0e2b6988e3b980da5974dd19e6197e117f025ae226e1971bac3b8d791acee21 *evidence/dual-run/linux-arm64-node24/run1/raw/new-server.log
+0a12d6451143fd4beee8a55608ea572923bee7fac7f1c204cda490b14294235b *evidence/dual-run/linux-arm64-node24/run1/raw/old-build.log
+db176036cf1dd26e7d97a61c47d52b9441fabf9f281b2431bc55b1a4dd86b88a *evidence/dual-run/linux-arm64-node24/run1/raw/old-server.log
+53f6e4aeacf9fe9f40b4c220abeb3b12b2f1ac8bf10f33ffa12ab7bf8adbb5df *evidence/dual-run/linux-arm64-node24/run1/raw/seed-and-migrate.log
+df0a579ed4ebd055cb78fbbe8bf6499f48e11c69393999851373ba378c5f178a *evidence/dual-run/linux-arm64-node24/run2-console.log
+e26b881f4c253e23c91e5e74d1ad88f9bed0d6ccc5561844bb9e1ea3ef29470c *evidence/dual-run/linux-arm64-node24/run2/20-groups-report.json
+12da290295c8326ff5ac75d7480877c37aafe9bfd1067eef32c2dab0311b4521 *evidence/dual-run/linux-arm64-node24/run2/20-groups-summary.md
+23c7d745e9691db45281cac89b8b868f6433095e97cf6c87b2350f26c8bf2af0 *evidence/dual-run/linux-arm64-node24/run2/raw/migrate-to-app.log
+25a4bcc9c8bca87104bf07bdf48e656bd4bb0d3a3dad3348cdc7e3b82d7e204a *evidence/dual-run/linux-arm64-node24/run2/raw/new-build.log
+a4dc4e8b3b49cf30f3b063cdea7051cd2bb3c9a5c77c0a9977366e4323703bcc *evidence/dual-run/linux-arm64-node24/run2/raw/new-server.log
+0a12d6451143fd4beee8a55608ea572923bee7fac7f1c204cda490b14294235b *evidence/dual-run/linux-arm64-node24/run2/raw/old-build.log
+a79fea3368889c58adb05c8f4b156ba9c4ea6c77b7aa60f4b73e23a82944d7bb *evidence/dual-run/linux-arm64-node24/run2/raw/old-server.log
+53f6e4aeacf9fe9f40b4c220abeb3b12b2f1ac8bf10f33ffa12ab7bf8adbb5df *evidence/dual-run/linux-arm64-node24/run2/raw/seed-and-migrate.log
+f33d89e116322a3a4984f3808796f1bc1baf76a3a4d204046eb2cba5cf9eb7c1 *evidence/dual-run/linux-arm64-node24/verify.txt
 2177513085154716857378196ade92c8df2e8356e8fd05590ede14611732f6b8 *evidence/dual-run/raw/migrate-to-app.log
 b718af0e0f9d9c22f54b64c6dd4a20f458a35b5dd31d9ee0ec38fdcd81e8c5ab *evidence/dual-run/raw/new-build.log
 4a57fc8596bedd23a63cef3a593f676c20d80cad94e4ee53f32773cd8b7d8062 *evidence/dual-run/raw/new-server.log

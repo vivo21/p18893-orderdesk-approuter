@@ -1,0 +1,10 @@
+
+=== start 2026-12-30T10:18:09.182Z ===
+   ▲ Next.js 15.5.31
+   - Local:        http://localhost:8165
+   - Network:      http://10.1.0.132:8165
+
+ ✓ Starting...
+ ✓ Ready in 271ms
+
+=== stop 2026-12-30T10:18:09.945Z exited=true groupGone=true forcedKill=false portReleased=true ===
