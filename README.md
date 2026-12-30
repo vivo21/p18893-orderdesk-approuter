@@ -35,6 +35,19 @@ bash verifier/run.sh
 在基线上验证参考解：`git apply solution/feature.patch && bash verifier/run.sh`。
 改码后必须手动 `npm run build`：global-setup 只检查 `.next/BUILD_ID`，不重建。
 
+## 订单消息 #6193 补证（2026-12-30）
+
+买家指出 TASK §11.7 没有做新旧接口 20 组逐字段双跑。已按买家要求在同一份 SEED=20261225 数据上
+实跑旧版 `main`（Pages Router）与新版 `solution-ref`（App Router）：各发 20 组 `GET /api/orders`
+请求（分页、状态/关键词/日期筛选、组合筛选、空结果），**20/20 组相等，4736 个叶子字段，差异 0**；
+迁移前后 800 单全量快照哈希一致。详见 `evidence/dual-run/ORDER-MESSAGE-6193.md`。
+
+- 复跑：`npm ci && node evidence/dual-run/dual-run-old-new.mjs`
+  （需 PostgreSQL 17.6 @127.0.0.1:5433、端口 8165 空闲；自动重建独立临时库 `orderdesk_dualrun`）。
+- 完整两侧响应体与逐字段结果：`evidence/dual-run/20-groups-report.json`；
+  摘要：`evidence/dual-run/20-groups-summary.md`；原始日志：`evidence/dual-run/raw/`。
+- `TASK.md §11` 其余差异（1–6、8–9）的逐条证据索引同见 `evidence/dual-run/ORDER-MESSAGE-6193.md` §4。
+
 ## 文档地图
 
 - `TASK.md` —— 题面、HTTP/数据/迁移/前端/架构契约、28 例清单、验收映射、偏差声明（权威来源）
@@ -44,6 +57,7 @@ bash verifier/run.sh
 - `trajectory.md` —— 构建轨迹与踩坑实录
 - `evidence/raw/` —— 原始判分日志（18 份 + 克隆复验 6 份，tracked）
 - `evidence/evasion/` —— 三个规避分支补丁（tracked）
+- `evidence/dual-run/` —— 订单消息 #6193 新旧接口 20 组双跑脚本、完整报告、摘要、原始日志与 §11 证据索引（tracked）
 
 ## 合规
 
