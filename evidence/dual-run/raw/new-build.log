@@ -1,0 +1,45 @@
+$ npm.cmd run build
+cwd=D:\ClawHunt\tmp\p18893-dualrun-6193
+exit=0
+--- stdout ---
+
+> orderdesk@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.31
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 3.4s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/8) ...
+   Generating static pages (2/8) 
+   Generating static pages (4/8) 
+   Generating static pages (6/8) 
+ ✓ Generating static pages (8/8)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ƒ /                                      148 B         103 kB
+├ ○ /_not-found                            148 B         103 kB
+├ ƒ /api/health                            148 B         103 kB
+├ ƒ /api/login                             148 B         103 kB
+├ ƒ /api/logout                            148 B         103 kB
+├ ƒ /api/me                                148 B         103 kB
+├ ƒ /api/orders                            148 B         103 kB
+├ ƒ /api/orders/[id]                       148 B         103 kB
+├ ƒ /login                               1.01 kB         104 kB
+└ ƒ /orders                              1.49 kB         104 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/255-7494a9ede854e6b1.js       46.6 kB
+  ├ chunks/4bd1b696-c023c6e3521b1417.js  54.2 kB
+  └ other shared chunks (total)          1.97 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+--- stderr ---
+

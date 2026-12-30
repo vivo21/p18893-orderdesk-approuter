@@ -430,9 +430,18 @@ git apply solution/feature.patch   # 第二正确实现：alt/feature.patch
    evade-1（`app/orders/page.tsx` 改 `"use client"` + `useEffect` + axios，未登录跳转挪到 `middleware.ts`）→ 红 {n2,n3}；
    evade-2（删 `lib/repo.ts`，SQL 内联进页面/路由/session）→ 红 {n6}；
    evade-3（`app/api/orders` 移到 `app/api/v2/orders`）→ 红 {r1–r7,c3}。
-7. **「新旧接口 20 个查询响应逐字段相等」**：实际没有双跑旧服务做 20 组对照；契约回归用独立 oracle
-   覆盖 7 组查询（第 1 页/第 2 页/status=paid/单号 q/客户名 q/from/组合筛选）逐字段比对，
-   迁移对账用旧库现场与脚本报告互相独立核对（m5）。
+7. **「新旧接口 20 个查询响应逐字段相等」**：初版只做了独立 oracle 的 7 组查询契约回归
+   （第 1 页/第 2 页/status=paid/单号 q/客户名 q/from/组合筛选），确实没有双跑旧服务，该缺口已如实声明；
+   订单消息 #6193 后已补齐：在同一份 SEED=20261225 数据上，旧版 `main`（Pages Router）与新版
+   `solution-ref`（App Router）各发 20 组 `GET /api/orders` 请求（含分页、状态/关键词/日期筛选、
+   组合筛选与空结果），逐状态码、媒体类型与 JSON 全部字段深比较：**20/20 组相等、4736 个叶子字段、
+   差异 0**；迁移前后全量 800 单快照哈希一致（`4199f9ab…cf5b3`），迁移报告 `mismatches=0`。
+   复跑脚本 `evidence/dual-run/dual-run-old-new.mjs`，两侧完整响应体与逐字段结果
+   `evidence/dual-run/20-groups-report.json`，摘要 `evidence/dual-run/20-groups-summary.md`，
+   §11 其余差异证据索引 `evidence/dual-run/ORDER-MESSAGE-6193.md`，原始日志 `evidence/dual-run/raw/`。
+   原 7 组独立 oracle 契约回归 r1–r7 保留不变。响应头原始 `content-type` 的 charset 参数呈现不同
+   （旧版 `application/json; charset=utf-8`、新版 `application/json`），媒体类型与 JSON 正文字段一致，
+   报告逐组记录了该原始值差异。
 8. **文档清单**：投标【四】列了 11 项；实际另附 `README.md`、`SELF-CHECK.md`（自查报告），`SOURCES.md`、
    `EVIDENCE.md`、`MANIFEST.sha256` 均按承诺交付。
 9. **端口 8165、SEED=20261225、5 客户/12 运营/800 订单、4 种旧状态串、40 条软删**与投标一致；
