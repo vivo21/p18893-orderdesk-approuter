@@ -1,0 +1,53 @@
+[dual-run] 旧版 main@811f92a64a4f / 新版 solution-ref@de034a44a73c
+[dual-run] 复用既有 workdir，切回旧版分支
+[dual-run] seed ok fingerprint=33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5 snapshot=4199f9aba08d5a0e
+[dual-run] start pid=3087 port=8165 cmd=node next start
+[dual-run] 旧版登录 200，cookie HttpOnly=true
+[dual-run] main g01 /api/orders -> 200 items=20
+[dual-run] main g02 /api/orders?page=2 -> 200 items=20
+[dual-run] main g03 /api/orders?page=38 -> 200 items=20
+[dual-run] main g04 /api/orders?page=39 -> 200 items=0
+[dual-run] main g05 /api/orders?page=3&page_size=5 -> 200 items=5
+[dual-run] main g06 /api/orders?page=8&page_size=100 -> 200 items=60
+[dual-run] main g07 /api/orders?status=pending -> 200 items=20
+[dual-run] main g08 /api/orders?status=paid&page_size=100 -> 200 items=100
+[dual-run] main g09 /api/orders?status=shipped&page=2 -> 200 items=20
+[dual-run] main g10 /api/orders?status=cancelled&page_size=100 -> 200 items=100
+[dual-run] main g11 /api/orders?q=OD-2026-0001 -> 200 items=1
+[dual-run] main g12 /api/orders?q=od-2026-0001 -> 200 items=1
+[dual-run] main g13 /api/orders?q=%E6%B1%9F%E5%8D%97&page_size=100 -> 200 items=100
+[dual-run] main g14 /api/orders?q=OD-2026-0800 -> 200 items=0
+[dual-run] main g15 /api/orders?q=NO-SUCH-ORDER -> 200 items=0
+[dual-run] main g16 /api/orders?from=2026-12-01&page_size=100 -> 200 items=68
+[dual-run] main g17 /api/orders?from=2027-01-01 -> 200 items=0
+[dual-run] main g18 /api/orders?status=shipped&q=OD-2026&from=2026-11-15&page_size=100 -> 200 items=40
+[dual-run] main g19 /api/orders?status=paid&q=OD-2026&from=2026-10-01&page=2&page_size=7 -> 200 items=7
+[dual-run] main g20 /api/orders?status=cancelled&q=%E6%B1%9F%E5%8D%97&from=2026-09-01&page_size=15 -> 200 items=0
+[dual-run] stop pid=3087 exited=true groupGone=true forcedKill=false portReleased=true
+[dual-run] 迁移报告 mismatches=0；快照守恒=true
+[dual-run] start pid=3335 port=8165 cmd=node next start
+[dual-run] 新版登录 200，cookie HttpOnly=true
+[dual-run] solution-ref g01 /api/orders -> 200 items=20
+[dual-run] solution-ref g02 /api/orders?page=2 -> 200 items=20
+[dual-run] solution-ref g03 /api/orders?page=38 -> 200 items=20
+[dual-run] solution-ref g04 /api/orders?page=39 -> 200 items=0
+[dual-run] solution-ref g05 /api/orders?page=3&page_size=5 -> 200 items=5
+[dual-run] solution-ref g06 /api/orders?page=8&page_size=100 -> 200 items=60
+[dual-run] solution-ref g07 /api/orders?status=pending -> 200 items=20
+[dual-run] solution-ref g08 /api/orders?status=paid&page_size=100 -> 200 items=100
+[dual-run] solution-ref g09 /api/orders?status=shipped&page=2 -> 200 items=20
+[dual-run] solution-ref g10 /api/orders?status=cancelled&page_size=100 -> 200 items=100
+[dual-run] solution-ref g11 /api/orders?q=OD-2026-0001 -> 200 items=1
+[dual-run] solution-ref g12 /api/orders?q=od-2026-0001 -> 200 items=1
+[dual-run] solution-ref g13 /api/orders?q=%E6%B1%9F%E5%8D%97&page_size=100 -> 200 items=100
+[dual-run] solution-ref g14 /api/orders?q=OD-2026-0800 -> 200 items=0
+[dual-run] solution-ref g15 /api/orders?q=NO-SUCH-ORDER -> 200 items=0
+[dual-run] solution-ref g16 /api/orders?from=2026-12-01&page_size=100 -> 200 items=68
+[dual-run] solution-ref g17 /api/orders?from=2027-01-01 -> 200 items=0
+[dual-run] solution-ref g18 /api/orders?status=shipped&q=OD-2026&from=2026-11-15&page_size=100 -> 200 items=40
+[dual-run] solution-ref g19 /api/orders?status=paid&q=OD-2026&from=2026-10-01&page=2&page_size=7 -> 200 items=7
+[dual-run] solution-ref g20 /api/orders?status=cancelled&q=%E6%B1%9F%E5%8D%97&from=2026-09-01&page_size=15 -> 200 items=0
+[dual-run] stop pid=3335 exited=true groupGone=true forcedKill=false portReleased=true
+[dual-run] 报告写入 /home/runner/work/_temp/out-run1/20-groups-report.json
+[dual-run] 汇总 20/20 组相等；叶子字段 4736 个；差异 0 条
+[dual-run] 保留 workdir（keep-workdir=false / reuse-workdir=true）: /home/runner/work/_temp/orderdesk-workdir
