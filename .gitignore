@@ -3,3 +3,4 @@ node_modules/
 var/
 *.log
 !evidence/raw/*.log
+!evidence/dual-run/raw/*.log

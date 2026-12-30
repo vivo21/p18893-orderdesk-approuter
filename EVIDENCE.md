@@ -1,6 +1,7 @@
 # EVIDENCE —— 实测台账与证据（p18893 orderdesk）
 
-> 所有数字均来自本机实跑输出，原始日志在 `evidence/raw/`（18 份台账日志 + 6 份克隆复验日志）。
+> 所有数字均来自本机实跑输出，原始日志在 `evidence/raw/`（18 份台账日志 + 6 份克隆复验日志）；
+> 订单消息 #6193 补做的 20 组新旧接口双跑原始日志在 `evidence/dual-run/raw/`（6 份）。
 > 期望值口径见 TASK.md §3；本文件只记录「跑了什么、得到什么、怎么复核」。
 
 ## 1. 环境与版本
@@ -211,7 +212,8 @@ sha256sum -c MANIFEST.sha256
 
 - 相对竞标承诺的偏差逐条列在 TASK.md §11（基线红绿 16/12 对预估 24/4；源文件 19/27 对 24/30；
   参考解用 Route Handler、alt-ref 用 Server Action；补丁命名；verifier 8 文件含夹具；规避分支落地形态；
-  未双跑旧服务 20 组查询、改由独立 oracle 覆盖 7 组查询 + 迁移三方核对；另附 README/SELF-CHECK）；
+  初版未双跑旧服务 20 组查询、改由独立 oracle 覆盖 7 组查询 + 迁移三方核对；另附 README/SELF-CHECK）。
+  其中「新旧接口 20 组双跑」已于 2026-12-30 按订单消息 #6193 补齐，结果与复跑方式见 §12；
 - 判分不启动真实浏览器（jsdom 渲染组件 + 真实 `next start` 验 HTML/重定向/404），不测样式与布局；
 - `lib/notify.ts` 为内存桩，判分不断言通知内容；
 - 迁移脚本只处理 `orders` 的三项形态变化（枚举、`deleted_at`、唯一索引），不重命名表/列；
@@ -249,7 +251,7 @@ sha256sum -c MANIFEST.sha256
 
 ## 11. 共享文件与分支自有文件（MANIFEST 口径）
 
-- **共享文件（六分支 blob 完全一致，`MANIFEST.sha256` 收录 57 项，排除 MANIFEST 自身）**：
+- **共享文件（六分支 blob 完全一致，`MANIFEST.sha256` 收录 67 项，排除 MANIFEST 自身）**：
   - 代码/配置 14：`.gitattributes`、`.gitignore`、`lib/db.ts`、`lib/domain.ts`、`lib/notify.ts`、
     `lib/validation.ts`、`migrations/001_orderdesk.sql`、`next.config.mjs`、`package.json`、`package-lock.json`、
     `scripts/migrate.js`、`scripts/seed.mjs`、`tsconfig.json`、`vitest.config.ts`；
@@ -259,6 +261,9 @@ sha256sum -c MANIFEST.sha256
   - 补丁 5：`solution/feature.patch`、`alt/feature.patch`、`evidence/evasion/evade-{1,2,3}.patch`；
   - 原始日志 24：`evidence/raw/` 下 18 份台账日志（main 1 + solution-ref 3 + alt-ref 3 + evade 9 +
     seed 2）+ 6 份克隆日志。
+  - 双跑证据 10（订单消息 #6193 新增）：`evidence/dual-run/dual-run-old-new.mjs`、
+    `20-groups-report.json`、`20-groups-summary.md`、`ORDER-MESSAGE-6193.md` + `evidence/dual-run/raw/` 6 份日志
+    （`seed-and-migrate.log`、`old-build.log`、`old-server.log`、`new-build.log`、`new-server.log`、`migrate-to-app.log`）。
 - **判分资产聚合哈希**：`verifier/` 8 文件 + `scripts/migrate.js` + `scripts/seed.mjs`（共 10 文件），
   按路径排序，每个文件更新 `sha256(path) || 0x00 || sha256(内容)`，聚合 sha256 =
   `6aa0603b34880a1e2ec1b3c36aee4aa214e5d8b851d18f2f936817bd8241beb5`；六分支同 blob。
@@ -304,3 +309,38 @@ sha256sum -c MANIFEST.sha256
 | `pages/login.tsx` | a8a5d428c4 | — | — | — | — | — |
 | `pages/orders/index.tsx` | 0f6d49ac72 | — | — | — | — | — |
 | `scripts/migrate-to-app.mjs` | — | a1cfa75e34 | a1cfa75e34 | a1cfa75e34 | a1cfa75e34 | a1cfa75e34 |
+
+## 12. 订单消息 #6193 补证：旧版 vs 新版 20 组请求逐字段双跑（2026-12-30）
+
+- **背景**：买家消息 #6193 指出初版 `TASK.md §11.7` 未做新旧接口 20 组逐字段双跑（初版仅 7 组独立 oracle）。
+  核实 `GET /api/v1/problems/18893/messages` 只有这 1 条消息、`thread` 无「改用 7 组」的买家确认，
+  因此按买家要求补做 20 组同种子双跑；不重传整包，只在原公开仓库追加新 commit。
+- **方法**：`evidence/dual-run/dual-run-old-new.mjs` 从仓库克隆独立临时工作区，装一次依赖，重建临时库
+  `orderdesk_dualrun`，`scripts/migrate.js` + `scripts/seed.mjs`（SEED=20261225）后先检出旧版 `main`
+  构建/启动/登录 `op_0001`，取 20 组 `GET /api/orders` 响应；再检出新版 `solution-ref`，对**同一个库**
+  执行 `scripts/migrate-to-app.mjs`，构建/启动/登录后取同样 20 组响应；逐组递归比较状态码、
+  媒体类型与 JSON 全字段（key 集合、数组长度、数组顺序、全部叶子值），两侧完整响应体落盘。
+- **执行环境**：Windows / Node v22.23.4 / npm 10.9.9 / Next.js 15.5.31 / React 19.0.0 /
+  PostgreSQL 17.6 @127.0.0.1:5433；判分端口 8165。
+- **分支头（双跑时）**：旧版 `main` @ `9f4e8c77c93f2eac2a6f6874ff0b3932c02c3efa`（`pages/api/orders/index.ts`
+  存在、`app/api/orders/route.ts` 不存在）；新版 `solution-ref` @ `e4fc3dbb0f8e6fbe555151413713662cbf2014a0`
+  （`app/api/orders/route.ts` 存在、`pages/` 已删）。其后仅追加本次文档/证据提交，业务代码与判分资产未改。
+- **同种子/同数据**：seed 指纹 `33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5`；
+  全量 800 单归一快照 SHA-256 在迁移前、旧版取数后、迁移后三值均为
+  `4199f9aba08d5a0ec22cff0bd09cd5213576c0a2f96a0b75cba15a62427cf5b3`；迁移报告
+  `{"migrated":true,"already_migrated":false,"total":800,"visible":760,"deleted":40,
+  "status_counts":{"pending":240,"paid":240,"shipped":160,"cancelled":160},
+  "amount_sum":12654800,"mismatches":0}`。
+- **结果**：**20/20 组相等；状态码 20/20 相等；JSON 响应体逐字段 20/20 相等；4736 个叶子字段、
+  602 次 key 集合检查、20 次数组长度检查，差异 0**。覆盖 8 组分页（g01–g06、g09、g19）、
+  4 组状态筛选（g07–g10）、3 组关键词筛选（g11–g13，含大小写不敏感）、日期筛选（g16/g17）、
+  3 组组合筛选（g18–g20，其中 g19 叠加分页）与 5 组空结果（g04 越界页、g14 已软删单号、
+  g15 无匹配、g17 未来日期、g20 组合无匹配），空结果两侧均 `total=0,total_pages=0,items=[]`。
+- **如实记录的响应头差异**：媒体类型均为 `application/json`（20/20 相等）；原始 `content-type`
+  字符串不同——旧版 Pages API 为 `application/json; charset=utf-8`，新版 App Router 为
+  `application/json`。仅 charset 参数呈现不同，JSON 正文字段完全一致，报告 `headerNotes` 逐组记录。
+- **证据文件**：`evidence/dual-run/20-groups-report.json`（两侧完整响应体、逐组字段差异数组、快照哈希）、
+  `evidence/dual-run/20-groups-summary.md`（20 组摘要表）、`evidence/dual-run/raw/` 6 份原始日志；
+  §11 其余差异逐条证据索引见 `evidence/dual-run/ORDER-MESSAGE-6193.md` §4。
+- **复跑**：`npm ci && node evidence/dual-run/dual-run-old-new.mjs`（需 PG 17.6@5433、8165 空闲；
+  脚本自动重建 `orderdesk_dualrun`，失败时 exit 1）。
