@@ -4,3 +4,4 @@ var/
 *.log
 !evidence/raw/*.log
 !evidence/dual-run/raw/*.log
+!evidence/dual-run/linux-arm64-node24/**/*.log
