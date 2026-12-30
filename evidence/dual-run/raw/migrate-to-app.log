@@ -1,0 +1,8 @@
+$ C:\Users\Hzj\.workbuddy\binaries\node\versions\22.23.4-6\node.exe scripts/migrate-to-app.mjs
+cwd=D:\ClawHunt\tmp\p18893-dualrun-6193
+exit=0
+--- stdout ---
+{"migrated":true,"already_migrated":false,"total":800,"visible":760,"deleted":40,"status_counts":{"pending":240,"paid":240,"shipped":160,"cancelled":160},"amount_sum":12654800,"mismatches":0}
+
+--- stderr ---
+

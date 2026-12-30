@@ -75,8 +75,9 @@
 - 判分资产（`verifier/` 8 + `scripts/migrate.js` + `scripts/seed.mjs`，共 10 文件）六分支逐字节一致：
   按路径排序，每个文件更新 `sha256(path) || 0x00 || sha256(内容)`，聚合 sha256 =
   `6aa0603b34880a1e2ec1b3c36aee4aa214e5d8b851d18f2f936817bd8241beb5`（本文件 §5 口径同 EVIDENCE §11）。
-- 共享层 57 文件（MANIFEST 列出的全部项，加 MANIFEST 自身共 58 个共享 tracked 文件）六分支同 blob：
-  代码/配置 14 + verifier 8 + 文档 6 + 补丁 5 + `evidence/raw` 24（18 份台账日志 + 6 份克隆日志）+ MANIFEST；
+- 共享层 67 文件（MANIFEST 列出的全部项，加 MANIFEST 自身共 68 个共享 tracked 文件）六分支同 blob：
+  代码/配置 14 + verifier 8 + 文档 6 + 补丁 5 + `evidence/raw` 24（18 份台账日志 + 6 份克隆日志）
+  + `evidence/dual-run` 10（双跑脚本、完整报告、摘要、消息证据索引 + 6 份原始日志）+ MANIFEST；
   分支自有 37 文件逐文件 git blob 表见 EVIDENCE §11。
 - `.gitattributes` 设 `* -text`，blob = 磁盘原始字节，Windows CRLF 不参与转换。
 - seed 固定 SEED=20261225，两次装载 stdout 逐字节一致，指纹
@@ -93,8 +94,8 @@
 | `evidence/evasion/evade-2.patch` | `7aaf3fcc9e099825be89260082d82461e5fc4fa0af857c93fd20a70401ded8cc` | ✓ |
 | `evidence/evasion/evade-3.patch` | `575872ddf50f467050efe82d6ae8e4de6701ab9a9ec828226c49693b783c6d67` | ✓ |
 
-- `MANIFEST.sha256` 收录共享层 57 项（排除 MANIFEST 自身），格式 `<sha256> *<path>`；
-  生成后执行 `sha256sum -c MANIFEST.sha256`：**57/57 OK**（§8 记录命令与结果）；
+- `MANIFEST.sha256` 收录共享层 67 项（排除 MANIFEST 自身），格式 `<sha256> *<path>`；
+  生成后执行 `sha256sum -c MANIFEST.sha256`：**67/67 OK**（v1 打包时 57/57；订单消息 #6193 补证后 67/67，§9 记录命令与结果）；
   打包提交后在六个分支上分别校验，结果一致。
 - 克隆复验：全新空目录 `git clone` 六分支逐一 `npm ci`（一次，lock 六分支一致）→ `build` → `vitest`，
   六场景结果与台账逐例一致（§8、EVIDENCE §10）。
@@ -144,8 +145,8 @@
 
 - 相对竞标承诺的 9 条偏差已在 TASK §11 逐条声明（基线红绿 16/12 对预估 24/4；源文件 19/27 对 24/30；
   参考解写路径为 Route Handler 而 Server Action 落在 alt-ref；补丁命名；verifier 8 文件含夹具；
-  规避分支落地形态；未双跑旧服务 20 组查询改由独立 oracle 覆盖 7 组查询 + 迁移三方核对；另附
-  README/SELF-CHECK）。
+  规避分支落地形态；初版未双跑旧服务 20 组查询改由独立 oracle 覆盖 7 组查询 + 迁移三方核对；另附
+  README/SELF-CHECK）。其中 §11.7 双跑缺口已于 2026-12-30 按订单消息 #6193 补齐，见 §9。
 - 判分不启动真实浏览器（jsdom 渲染组件 + 真实 `next start` 验 HTML/重定向/404）；不测样式与布局；
   不测高并发（本题无并发契约）；`lib/notify.ts` 为内存桩，判分只要求 shipped 时调用不出错。
 - 迁移脚本只覆盖 `orders` 的三项形态变化（枚举、`deleted_at`、唯一索引），不重命名表/列。
@@ -171,7 +172,8 @@
 
 - 六份日志与台账红绿逐例一致；每份 global-setup 打印同一 seed 指纹；五份（非 main）打印同一迁移报告；
 - 打包提交（文档 + 补丁 + 原始日志 + MANIFEST）到六分支后：各分支工作区干净、`sha256sum -c MANIFEST.sha256`
-  **57/57 OK**、共享文件六分支 blob 一致、补丁 `git apply --check` 在 main 上全 OK（结果见交付汇报）。
+  v1 为 **57/57 OK**；订单消息 #6193 补证后为 **67/67 OK**（见 §9）、共享文件六分支 blob 一致、
+  补丁 `git apply --check` 在 main 上全 OK（结果见交付汇报）。
 
 **交付记录（R1 纪律）**：
 
@@ -180,3 +182,29 @@
   最终各分支头以 `git log` 为准；
 - 本单与 p18713 均**未** `POST solution`、未推送远端；按交付纪律先向主人提交自查报告，
   待换模型交叉验证并明确放行后再提交平台。
+
+## 9. 订单消息 #6193 补证（2026-12-30，已提交后）
+
+- **买家反馈核实**：`GET /api/v1/problems/18893/messages` 只有消息 #6193；`GET /api/v1/problems/18893/thread`
+  事件流（下单→投标→中标→发送 v1→本消息）没有「改用 7 组」的确认。初版 `TASK.md §11.7`
+  自己写明未做旧服务双跑，反馈属实。
+- **处置**：按买家要求补做同种子数据下旧版 `main`（Pages Router）与新版 `solution-ref`（App Router）
+  各 20 组 `GET /api/orders` 请求的逐字段双跑；只追加共享文档/证据并在原公开仓库六分支各推新 commit，
+  不改业务代码、不改 verifier 判分资产，未 force push、未重写历史。
+- **实跑命令与结果**：`node evidence/dual-run/dual-run-old-new.mjs`（Node v22.23.4 / npm 10.9.9 /
+  Next.js 15.5.31 / PostgreSQL 17.6@5433，独立临时库 `orderdesk_dualrun`，SEED=20261225，
+  seed 指纹 `33b5d30f…f8d5`，退出码 0）：
+  - **20/20 组相等；状态码 20/20；JSON 逐字段 20/20；叶子字段 4736 个、key 集合检查 602 次、
+    数组长度检查 20 次、差异 0**；覆盖分页 8 组、组合筛选 3 组、空结果 5 组（g04/g14/g15/g17/g20）；
+  - 迁移前/旧版取数后/迁移后全量 800 单快照 SHA-256 三值相等
+    `4199f9aba08d5a0ec22cff0bd09cd5213576c0a2f96a0b75cba15a62427cf5b3`；迁移报告 `mismatches=0`；
+  - 两侧 `POST /api/login` 均 200 且下发 HttpOnly cookie；媒体类型均 `application/json`；
+    原始 `content-type` 的 charset 参数呈现不同（旧 `application/json; charset=utf-8` /
+    新 `application/json`），报告 `headerNotes` 逐组如实记录。
+- **证据位置**：`evidence/dual-run/20-groups-report.json`（两侧完整响应体与逐字段结果）、
+  `evidence/dual-run/20-groups-summary.md`、`evidence/dual-run/raw/` 6 份原始日志、
+  `evidence/dual-run/ORDER-MESSAGE-6193.md`（含 §11 其余差异 1–6、8–9 的逐条证据索引）；
+  `TASK.md §11.7`、`EVIDENCE.md §9/§12`、`README.md` 已同步更新。
+- **重跑**：`npm ci && node evidence/dual-run/dual-run-old-new.mjs`（需 PG 17.6@5433、8165 空闲）。
+- **人工复核边界**：本次核对为 AI 程序化实跑与逐字段自动比较，未冒充真人复核；TASK/AC 本项未要求真人签字。
+- **未解决项**：无。订单消息 #6193 所提 20 组双跑与 §11 其余差异证据索引均已交付；回复由工作台代发。
