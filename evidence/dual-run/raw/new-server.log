@@ -1,0 +1,14 @@
+
+=== start 2026-12-30T05:11:58.850Z ===
+
+> orderdesk@0.1.0 start
+> next start -p 8165
+
+   ▲ Next.js 15.5.31
+   - Local:        http://localhost:8165
+   - Network:      http://192.168.1.3:8165
+
+ ✓ Starting...
+ ✓ Ready in 359ms
+
+=== stop 2026-12-30T05:12:00.052Z ===
