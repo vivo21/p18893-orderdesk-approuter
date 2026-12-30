@@ -48,6 +48,19 @@ bash verifier/run.sh
   摘要：`evidence/dual-run/20-groups-summary.md`；原始日志：`evidence/dual-run/raw/`。
 - `TASK.md §11` 其余差异（1–6、8–9）的逐条证据索引同见 `evidence/dual-run/ORDER-MESSAGE-6193.md` §4。
 
+## 订单消息 #6435 补件（2026-12-30）
+
+- 双跑脚本改为直接管理 Next 服务子进程并整组回收，停止后等待 8165 释放再启动新版；失败/信号路径
+  同样清理，`--reuse-workdir` 成功时保留 workdir。脚本修订提交 `811f92a`。
+- 干净 Linux ARM64 / Node 24 环境（GitHub Actions `ubuntu-24.04-arm`，Node v24.24.0，
+  PostgreSQL 17.6）连续两次 `--reuse-workdir --skip-npm-ci`：每次旧/新服务实际切换
+  （pid 不同、pagesApi→appApi），20/20 组相等、4736 叶子字段、0 差异，退出后 8165 与 next
+  进程均无残留。运行 `52729062567`；证据 `evidence/dual-run/linux-arm64-node24/`、
+  `evidence/dual-run/ORDER-MESSAGE-6435.md`。
+- AC3 复核依据脱敏摘要见 `SELF-CHECK.md §10`：仅有 AI/自动化复核，无独立人类工程师复核或签字。
+- 复跑：`gh workflow run linux-arm64-node24-dualrun.yml --ref main`，或本地按
+  `evidence/dual-run/ORDER-MESSAGE-6435.md §3` 的命令连续运行两次。
+
 ## 文档地图
 
 - `TASK.md` —— 题面、HTTP/数据/迁移/前端/架构契约、28 例清单、验收映射、偏差声明（权威来源）
