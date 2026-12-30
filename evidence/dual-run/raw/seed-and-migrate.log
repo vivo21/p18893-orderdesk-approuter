@@ -1,0 +1,16 @@
+$ C:\Users\Hzj\.workbuddy\binaries\node\versions\22.23.4-6\node.exe scripts/migrate.js
+cwd=D:\ClawHunt\tmp\p18893-dualrun-6193
+exit=0
+--- stdout ---
+migrate ok: 001_orderdesk.sql
+
+--- stderr ---
+
+$ C:\Users\Hzj\.workbuddy\binaries\node\versions\22.23.4-6\node.exe scripts/seed.mjs
+cwd=D:\ClawHunt\tmp\p18893-dualrun-6193
+exit=0
+--- stdout ---
+seed ok: {"seed":20261225,"customers":5,"operators":12,"orders":800,"deleted":40,"visible":760,"status_counts":{"NEW":240,"PAID":240,"SHIPPED":160,"CANCELED":160},"first_order":"OD-2026-0001","last_order":"OD-2026-0800","fingerprint_sha256":"33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5"}
+
+--- stderr ---
+
