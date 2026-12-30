@@ -1,0 +1,8 @@
+$ /opt/hostedtoolcache/node/24.24.0/arm64/bin/node scripts/migrate-to-app.mjs
+cwd=/home/runner/work/_temp/orderdesk-workdir
+exit=0
+--- stdout ---
+{"migrated":true,"already_migrated":false,"total":800,"visible":760,"deleted":40,"status_counts":{"pending":240,"paid":240,"shipped":160,"cancelled":160},"amount_sum":12654800,"mismatches":0}
+
+--- stderr ---
+

@@ -442,6 +442,10 @@ git apply solution/feature.patch   # 第二正确实现：alt/feature.patch
    原 7 组独立 oracle 契约回归 r1–r7 保留不变。响应头原始 `content-type` 的 charset 参数呈现不同
    （旧版 `application/json; charset=utf-8`、新版 `application/json`），媒体类型与 JSON 正文字段一致，
    报告逐组记录了该原始值差异。
+   订单消息 #6435 后脚本进一步改为直接管理 Next 子进程、回收整组进程并等待 8165 端口释放：
+   在 Linux ARM64 / Node 24 干净环境连续两次运行均 20/20 组相等、4736 叶子字段、差异 0，
+   每次两版服务实际切换且退出后无残留（脚本修订提交 `811f92a`；证据
+   `evidence/dual-run/linux-arm64-node24/`、`evidence/dual-run/ORDER-MESSAGE-6435.md`）。
 8. **文档清单**：投标【四】列了 11 项；实际另附 `README.md`、`SELF-CHECK.md`（自查报告），`SOURCES.md`、
    `EVIDENCE.md`、`MANIFEST.sha256` 均按承诺交付。
 9. **端口 8165、SEED=20261225、5 客户/12 运营/800 订单、4 种旧状态串、40 条软删**与投标一致；
