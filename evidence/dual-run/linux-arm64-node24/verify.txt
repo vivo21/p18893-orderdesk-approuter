@@ -1,0 +1,153 @@
+repo=vivo21/p18893-orderdesk-approuter
+ref=refs/heads/main
+sha=811f92a64a4fcef60b17e0aa20d0f502c56bc716
+Linux runnervm0bzw9 7.0.0-1020-azure #21~24.04.2-Ubuntu SMP PREEMPT Tue Nov 10 01:19:17 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+uname_m=aarch64
+node=v24.24.0
+npm=11.21.3
+runner_image=ubuntu24-arm64 20261213.212.1
+postgres=17.6 (Debian 17.6-2.pgdg13+1)
+workdir_prepare=clean_clone_plus_npm_ci
+Cloning into '/home/runner/work/_temp/orderdesk-workdir'...
+workdir_head=811f92a64a4fcef60b17e0aa20d0f502c56bc716
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+
+added 218 packages, and audited 219 packages in 6s
+
+40 packages are looking for funding
+  run `npm fund` for details
+
+12 vulnerabilities (4 moderate, 5 high, 3 critical)
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+
+Run `npm audit` for details.
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+workdir_npm_ci_exit=0
+[dual-run] 旧版 main@811f92a64a4f / 新版 solution-ref@de034a44a73c
+[dual-run] 复用既有 workdir，切回旧版分支
+[dual-run] seed ok fingerprint=33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5 snapshot=4199f9aba08d5a0e
+[dual-run] start pid=3087 port=8165 cmd=node next start
+[dual-run] 旧版登录 200，cookie HttpOnly=true
+[dual-run] main g01 /api/orders -> 200 items=20
+[dual-run] main g02 /api/orders?page=2 -> 200 items=20
+[dual-run] main g03 /api/orders?page=38 -> 200 items=20
+[dual-run] main g04 /api/orders?page=39 -> 200 items=0
+[dual-run] main g05 /api/orders?page=3&page_size=5 -> 200 items=5
+[dual-run] main g06 /api/orders?page=8&page_size=100 -> 200 items=60
+[dual-run] main g07 /api/orders?status=pending -> 200 items=20
+[dual-run] main g08 /api/orders?status=paid&page_size=100 -> 200 items=100
+[dual-run] main g09 /api/orders?status=shipped&page=2 -> 200 items=20
+[dual-run] main g10 /api/orders?status=cancelled&page_size=100 -> 200 items=100
+[dual-run] main g11 /api/orders?q=OD-2026-0001 -> 200 items=1
+[dual-run] main g12 /api/orders?q=od-2026-0001 -> 200 items=1
+[dual-run] main g13 /api/orders?q=%E6%B1%9F%E5%8D%97&page_size=100 -> 200 items=100
+[dual-run] main g14 /api/orders?q=OD-2026-0800 -> 200 items=0
+[dual-run] main g15 /api/orders?q=NO-SUCH-ORDER -> 200 items=0
+[dual-run] main g16 /api/orders?from=2026-12-01&page_size=100 -> 200 items=68
+[dual-run] main g17 /api/orders?from=2027-01-01 -> 200 items=0
+[dual-run] main g18 /api/orders?status=shipped&q=OD-2026&from=2026-11-15&page_size=100 -> 200 items=40
+[dual-run] main g19 /api/orders?status=paid&q=OD-2026&from=2026-10-01&page=2&page_size=7 -> 200 items=7
+[dual-run] main g20 /api/orders?status=cancelled&q=%E6%B1%9F%E5%8D%97&from=2026-09-01&page_size=15 -> 200 items=0
+[dual-run] stop pid=3087 exited=true groupGone=true forcedKill=false portReleased=true
+[dual-run] 迁移报告 mismatches=0；快照守恒=true
+[dual-run] start pid=3335 port=8165 cmd=node next start
+[dual-run] 新版登录 200，cookie HttpOnly=true
+[dual-run] solution-ref g01 /api/orders -> 200 items=20
+[dual-run] solution-ref g02 /api/orders?page=2 -> 200 items=20
+[dual-run] solution-ref g03 /api/orders?page=38 -> 200 items=20
+[dual-run] solution-ref g04 /api/orders?page=39 -> 200 items=0
+[dual-run] solution-ref g05 /api/orders?page=3&page_size=5 -> 200 items=5
+[dual-run] solution-ref g06 /api/orders?page=8&page_size=100 -> 200 items=60
+[dual-run] solution-ref g07 /api/orders?status=pending -> 200 items=20
+[dual-run] solution-ref g08 /api/orders?status=paid&page_size=100 -> 200 items=100
+[dual-run] solution-ref g09 /api/orders?status=shipped&page=2 -> 200 items=20
+[dual-run] solution-ref g10 /api/orders?status=cancelled&page_size=100 -> 200 items=100
+[dual-run] solution-ref g11 /api/orders?q=OD-2026-0001 -> 200 items=1
+[dual-run] solution-ref g12 /api/orders?q=od-2026-0001 -> 200 items=1
+[dual-run] solution-ref g13 /api/orders?q=%E6%B1%9F%E5%8D%97&page_size=100 -> 200 items=100
+[dual-run] solution-ref g14 /api/orders?q=OD-2026-0800 -> 200 items=0
+[dual-run] solution-ref g15 /api/orders?q=NO-SUCH-ORDER -> 200 items=0
+[dual-run] solution-ref g16 /api/orders?from=2026-12-01&page_size=100 -> 200 items=68
+[dual-run] solution-ref g17 /api/orders?from=2027-01-01 -> 200 items=0
+[dual-run] solution-ref g18 /api/orders?status=shipped&q=OD-2026&from=2026-11-15&page_size=100 -> 200 items=40
+[dual-run] solution-ref g19 /api/orders?status=paid&q=OD-2026&from=2026-10-01&page=2&page_size=7 -> 200 items=7
+[dual-run] solution-ref g20 /api/orders?status=cancelled&q=%E6%B1%9F%E5%8D%97&from=2026-09-01&page_size=15 -> 200 items=0
+[dual-run] stop pid=3335 exited=true groupGone=true forcedKill=false portReleased=true
+[dual-run] 报告写入 /home/runner/work/_temp/out-run1/20-groups-report.json
+[dual-run] 汇总 20/20 组相等；叶子字段 4736 个；差异 0 条
+[dual-run] 保留 workdir（keep-workdir=false / reuse-workdir=true）: /home/runner/work/_temp/orderdesk-workdir
+run1_exit=0
+run1_assert=OK
+run1_env={"node":"v24.24.0","npm":"11.21.3","next":"15.5.31","react":"19.0.0","platform":"linux","arch":"arm64","osRelease":"7.0.0-1020-azure","postgres":"17.6 (Debian 17.6-2.pgdg13+1)","seed":20261225,"dbUrlDatabase":"orderdesk_dualrun"}
+run1_branches={"old":{"name":"main","commit":"811f92a64a4fcef60b17e0aa20d0f502c56bc716","pagesApi":true,"appApi":false},"new":{"name":"solution-ref","commit":"de034a44a73ca7147e12b56607008b702225d03a","pagesApi":false,"appApi":true}}
+run1_summary={"groups":20,"groupsEqual":20,"statusEqual":20,"contentTypeEqual":20,"contentTypeRawEqual":0,"bodyEqual":20,"leafFieldsCompared":4736,"keySetChecks":602,"arrayLengthChecks":20,"mismatches":0,"paginationGroups":["g01","g02","g03","g04","g05","g06","g09","g19"],"combinedFilterGroups":["g18","g19","g20"],"emptyResultGroups":["g04","g14","g15","g17","g20"]}
+run1_lifecycle={"managedBy":"直接管理 Next 服务子进程（node node_modules/next/dist/bin/next start -p PORT，不经过 npm 父进程）；POSIX 下独立进程组，SIGTERM→等待退出→必要时 SIGKILL 回收整组；停止后等待端口释放","port":8165,"oldServer":{"pid":3087,"command":"/opt/hostedtoolcache/node/24.24.0/arm64/bin/node /home/runner/work/_temp/orderdesk-workdir/node_modules/next/dist/bin/next start -p 8165","startedAt":"2026-12-30T10:17:37.862Z","stoppedAt":"2026-12-30T10:17:38.543Z","exited":true,"processGroupGone":true,"forcedKill":false,"portReleasedAfterStop":true},"newServer":{"pid":3335,"command":"/opt/hostedtoolcache/node/24.24.0/arm64/bin/node /home/runner/work/_temp/orderdesk-workdir/node_modules/next/dist/bin/next start -p 8165","startedAt":"2026-12-30T10:17:54.015Z","stoppedAt":"2026-12-30T10:17:54.706Z","exited":true,"processGroupGone":true,"forcedKill":false,"portReleasedAfterStop":true},"portFreeBeforeOldStart":true,"portFreeBeforeNewStart":true,"portFreeAfterExit":true,"switchedBranchImplementation":true}
+run1_residual_port_8165=NO
+run1_residual_next_process=NO
+[dual-run] 旧版 main@811f92a64a4f / 新版 solution-ref@de034a44a73c
+[dual-run] 复用既有 workdir，切回旧版分支
+[dual-run] seed ok fingerprint=33b5d30f72e603f0fd4d061577fc811c57064527c89f193460ef97588cf4f8d5 snapshot=4199f9aba08d5a0e
+[dual-run] start pid=3638 port=8165 cmd=node next start
+[dual-run] 旧版登录 200，cookie HttpOnly=true
+[dual-run] main g01 /api/orders -> 200 items=20
+[dual-run] main g02 /api/orders?page=2 -> 200 items=20
+[dual-run] main g03 /api/orders?page=38 -> 200 items=20
+[dual-run] main g04 /api/orders?page=39 -> 200 items=0
+[dual-run] main g05 /api/orders?page=3&page_size=5 -> 200 items=5
+[dual-run] main g06 /api/orders?page=8&page_size=100 -> 200 items=60
+[dual-run] main g07 /api/orders?status=pending -> 200 items=20
+[dual-run] main g08 /api/orders?status=paid&page_size=100 -> 200 items=100
+[dual-run] main g09 /api/orders?status=shipped&page=2 -> 200 items=20
+[dual-run] main g10 /api/orders?status=cancelled&page_size=100 -> 200 items=100
+[dual-run] main g11 /api/orders?q=OD-2026-0001 -> 200 items=1
+[dual-run] main g12 /api/orders?q=od-2026-0001 -> 200 items=1
+[dual-run] main g13 /api/orders?q=%E6%B1%9F%E5%8D%97&page_size=100 -> 200 items=100
+[dual-run] main g14 /api/orders?q=OD-2026-0800 -> 200 items=0
+[dual-run] main g15 /api/orders?q=NO-SUCH-ORDER -> 200 items=0
+[dual-run] main g16 /api/orders?from=2026-12-01&page_size=100 -> 200 items=68
+[dual-run] main g17 /api/orders?from=2027-01-01 -> 200 items=0
+[dual-run] main g18 /api/orders?status=shipped&q=OD-2026&from=2026-11-15&page_size=100 -> 200 items=40
+[dual-run] main g19 /api/orders?status=paid&q=OD-2026&from=2026-10-01&page=2&page_size=7 -> 200 items=7
+[dual-run] main g20 /api/orders?status=cancelled&q=%E6%B1%9F%E5%8D%97&from=2026-09-01&page_size=15 -> 200 items=0
+[dual-run] stop pid=3638 exited=true groupGone=true forcedKill=false portReleased=true
+[dual-run] 迁移报告 mismatches=0；快照守恒=true
+[dual-run] start pid=3903 port=8165 cmd=node next start
+[dual-run] 新版登录 200，cookie HttpOnly=true
+[dual-run] solution-ref g01 /api/orders -> 200 items=20
+[dual-run] solution-ref g02 /api/orders?page=2 -> 200 items=20
+[dual-run] solution-ref g03 /api/orders?page=38 -> 200 items=20
+[dual-run] solution-ref g04 /api/orders?page=39 -> 200 items=0
+[dual-run] solution-ref g05 /api/orders?page=3&page_size=5 -> 200 items=5
+[dual-run] solution-ref g06 /api/orders?page=8&page_size=100 -> 200 items=60
+[dual-run] solution-ref g07 /api/orders?status=pending -> 200 items=20
+[dual-run] solution-ref g08 /api/orders?status=paid&page_size=100 -> 200 items=100
+[dual-run] solution-ref g09 /api/orders?status=shipped&page=2 -> 200 items=20
+[dual-run] solution-ref g10 /api/orders?status=cancelled&page_size=100 -> 200 items=100
+[dual-run] solution-ref g11 /api/orders?q=OD-2026-0001 -> 200 items=1
+[dual-run] solution-ref g12 /api/orders?q=od-2026-0001 -> 200 items=1
+[dual-run] solution-ref g13 /api/orders?q=%E6%B1%9F%E5%8D%97&page_size=100 -> 200 items=100
+[dual-run] solution-ref g14 /api/orders?q=OD-2026-0800 -> 200 items=0
+[dual-run] solution-ref g15 /api/orders?q=NO-SUCH-ORDER -> 200 items=0
+[dual-run] solution-ref g16 /api/orders?from=2026-12-01&page_size=100 -> 200 items=68
+[dual-run] solution-ref g17 /api/orders?from=2027-01-01 -> 200 items=0
+[dual-run] solution-ref g18 /api/orders?status=shipped&q=OD-2026&from=2026-11-15&page_size=100 -> 200 items=40
+[dual-run] solution-ref g19 /api/orders?status=paid&q=OD-2026&from=2026-10-01&page=2&page_size=7 -> 200 items=7
+[dual-run] solution-ref g20 /api/orders?status=cancelled&q=%E6%B1%9F%E5%8D%97&from=2026-09-01&page_size=15 -> 200 items=0
+[dual-run] stop pid=3903 exited=true groupGone=true forcedKill=false portReleased=true
+[dual-run] 报告写入 /home/runner/work/_temp/out-run2/20-groups-report.json
+[dual-run] 汇总 20/20 组相等；叶子字段 4736 个；差异 0 条
+[dual-run] 保留 workdir（keep-workdir=false / reuse-workdir=true）: /home/runner/work/_temp/orderdesk-workdir
+run2_exit=0
+run2_assert=OK
+run2_env={"node":"v24.24.0","npm":"11.21.3","next":"15.5.31","react":"19.0.0","platform":"linux","arch":"arm64","osRelease":"7.0.0-1020-azure","postgres":"17.6 (Debian 17.6-2.pgdg13+1)","seed":20261225,"dbUrlDatabase":"orderdesk_dualrun"}
+run2_branches={"old":{"name":"main","commit":"811f92a64a4fcef60b17e0aa20d0f502c56bc716","pagesApi":true,"appApi":false},"new":{"name":"solution-ref","commit":"de034a44a73ca7147e12b56607008b702225d03a","pagesApi":false,"appApi":true}}
+run2_summary={"groups":20,"groupsEqual":20,"statusEqual":20,"contentTypeEqual":20,"contentTypeRawEqual":0,"bodyEqual":20,"leafFieldsCompared":4736,"keySetChecks":602,"arrayLengthChecks":20,"mismatches":0,"paginationGroups":["g01","g02","g03","g04","g05","g06","g09","g19"],"combinedFilterGroups":["g18","g19","g20"],"emptyResultGroups":["g04","g14","g15","g17","g20"]}
+run2_lifecycle={"managedBy":"直接管理 Next 服务子进程（node node_modules/next/dist/bin/next start -p PORT，不经过 npm 父进程）；POSIX 下独立进程组，SIGTERM→等待退出→必要时 SIGKILL 回收整组；停止后等待端口释放","port":8165,"oldServer":{"pid":3638,"command":"/opt/hostedtoolcache/node/24.24.0/arm64/bin/node /home/runner/work/_temp/orderdesk-workdir/node_modules/next/dist/bin/next start -p 8165","startedAt":"2026-12-30T10:18:09.182Z","stoppedAt":"2026-12-30T10:18:09.945Z","exited":true,"processGroupGone":true,"forcedKill":false,"portReleasedAfterStop":true},"newServer":{"pid":3903,"command":"/opt/hostedtoolcache/node/24.24.0/arm64/bin/node /home/runner/work/_temp/orderdesk-workdir/node_modules/next/dist/bin/next start -p 8165","startedAt":"2026-12-30T10:18:25.595Z","stoppedAt":"2026-12-30T10:18:26.282Z","exited":true,"processGroupGone":true,"forcedKill":false,"portReleasedAfterStop":true},"portFreeBeforeOldStart":true,"portFreeBeforeNewStart":true,"portFreeAfterExit":true,"switchedBranchImplementation":true}
+run2_residual_port_8165=NO
+run2_residual_next_process=NO
+ALL_OK

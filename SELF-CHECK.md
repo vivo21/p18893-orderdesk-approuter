@@ -75,9 +75,9 @@
 - 判分资产（`verifier/` 8 + `scripts/migrate.js` + `scripts/seed.mjs`，共 10 文件）六分支逐字节一致：
   按路径排序，每个文件更新 `sha256(path) || 0x00 || sha256(内容)`，聚合 sha256 =
   `6aa0603b34880a1e2ec1b3c36aee4aa214e5d8b851d18f2f936817bd8241beb5`（本文件 §5 口径同 EVIDENCE §11）。
-- 共享层 67 文件（MANIFEST 列出的全部项，加 MANIFEST 自身共 68 个共享 tracked 文件）六分支同 blob：
+- 共享层 91 文件（MANIFEST 列出的全部项，加 MANIFEST 自身共 92 个共享 tracked 文件）六分支同 blob：
   代码/配置 14 + verifier 8 + 文档 6 + 补丁 5 + `evidence/raw` 24（18 份台账日志 + 6 份克隆日志）
-  + `evidence/dual-run` 10（双跑脚本、完整报告、摘要、消息证据索引 + 6 份原始日志）+ MANIFEST；
+  + `evidence/dual-run` 33（#6193 的 10 项 + #6435 新增 23 项）+ CI 工作流 1 + MANIFEST；
   分支自有 37 文件逐文件 git blob 表见 EVIDENCE §11。
 - `.gitattributes` 设 `* -text`，blob = 磁盘原始字节，Windows CRLF 不参与转换。
 - seed 固定 SEED=20261225，两次装载 stdout 逐字节一致，指纹
@@ -94,8 +94,9 @@
 | `evidence/evasion/evade-2.patch` | `7aaf3fcc9e099825be89260082d82461e5fc4fa0af857c93fd20a70401ded8cc` | ✓ |
 | `evidence/evasion/evade-3.patch` | `575872ddf50f467050efe82d6ae8e4de6701ab9a9ec828226c49693b783c6d67` | ✓ |
 
-- `MANIFEST.sha256` 收录共享层 67 项（排除 MANIFEST 自身），格式 `<sha256> *<path>`；
-  生成后执行 `sha256sum -c MANIFEST.sha256`：**67/67 OK**（v1 打包时 57/57；订单消息 #6193 补证后 67/67，§9 记录命令与结果）；
+- `MANIFEST.sha256` 收录共享层 91 项（排除 MANIFEST 自身），格式 `<sha256> *<path>`；
+  生成后执行 `sha256sum -c MANIFEST.sha256`：**91/91 OK**（v1 打包时 57/57；订单消息 #6193 补证后 67/67；
+  #6435 后 91/91，§9/§11 记录命令与结果）；
   打包提交后在六个分支上分别校验，结果一致。
 - 克隆复验：全新空目录 `git clone` 六分支逐一 `npm ci`（一次，lock 六分支一致）→ `build` → `vitest`，
   六场景结果与台账逐例一致（§8、EVIDENCE §10）。
@@ -172,7 +173,7 @@
 
 - 六份日志与台账红绿逐例一致；每份 global-setup 打印同一 seed 指纹；五份（非 main）打印同一迁移报告；
 - 打包提交（文档 + 补丁 + 原始日志 + MANIFEST）到六分支后：各分支工作区干净、`sha256sum -c MANIFEST.sha256`
-  v1 为 **57/57 OK**；订单消息 #6193 补证后为 **67/67 OK**（见 §9）、共享文件六分支 blob 一致、
+  v1 为 **57/57 OK**；订单消息 #6193 补证后为 **67/67 OK**（见 §9）；#6435 后为 **91/91 OK**（见 §11）、共享文件六分支 blob 一致、
   补丁 `git apply --check` 在 main 上全 OK（结果见交付汇报）。
 
 **交付记录（R1 纪律）**：
@@ -223,3 +224,31 @@
 | 范围 | AC3：verifier 28 例五组（契约回归 r1–r7、新架构 n1–n6、会话权限 c1–c5、数据迁移 m1–m5、前端路由 f1–f5）、正确性检查的独立 oracle、区分度（main 基线 16 红/12 绿；evade-1/2/3 恰红 {n2,n3}/{n6}/{r1–r7,c3}；solution-ref 与 alt-ref 各 28/28）。 |
 | 发现 | 提交前 AI 审核轮发现并修正：SELF-CHECK 中禁词字面量改为词形描述、EVIDENCE 台账补运行头说明；复核 MANIFEST 六分支逐字节一致、五张补丁与 `git diff` 一致、台账与克隆日志逐例一致；审核新跑克隆确认 main 16 红/12 绿、solution-ref 28/28 与台账一致；未发现 verifier 判分错误。平台自动预检：critic 8、defects=[]、instant_review substance passed（p18893 0.94）。 |
 | 结论 | 程序化复核结论为通过（28 例覆盖、正确性检查与三向区分度证据成立）；但仅有 AI/自动化复核，没有独立工程师人工复核。 |
+
+## 11. 订单消息 #6435 补件记录（2026-12-30，已提交后）
+
+- **核实**：原双跑脚本在 POSIX 只对 `npm start` 父进程发 SIGTERM 并固定等 1.2 s，不等待 Next
+  子进程退出与 8165 端口释放，新版会 EADDRINUSE；失败路径也无统一回收。买家反馈属实。
+- **脚本修订**：`evidence/dual-run/dual-run-old-new.mjs` 改为直接管理 Next 服务子进程；POSIX
+  独立进程组，SIGTERM→等待退出/进程组清空→必要时 SIGKILL 整组；停止后等待端口释放再启动新版；
+  `finally`/`catch`/信号路径统一回收本次启动的进程；`--reuse-workdir` 成功时保留 workdir；
+  报告新增 `lifecycle`（pid、启停时间、退出、进程组清空、端口释放、结构切换）与 `env.arch`/`env.postgres`。
+  脚本修订提交 `main` @ `811f92a64a4fcef60b17e0aa20d0f502c56bc716`。
+- **干净 Linux ARM64 / Node 24 环境**：GitHub Actions run `52729062567`
+  （`ubuntu-24.04-arm`，`aarch64`，Node v24.24.0，npm 11.21.3，PostgreSQL 17.6，Next.js 15.5.31），
+  调用目录与复用 workdir 各全新 `git clone` + `npm ci`；同一 workdir 连续两次执行
+  `--reuse-workdir --skip-npm-ci`：
+  - Run 1：exit 0；旧 `main@811f92a`（pagesApi=true）pid 3087 → 停止后 exited/groupGone/portReleased
+    均 true；新 `solution-ref@de034a4`（appApi=true）pid 3335 → 同样全部回收；启动前/启动新版前/
+    退出前端口均空闲；**20/20 组相等、4736 叶子字段、602 key 集合、20 数组长度、差异 0**；
+    退出后 8165 无监听、无 next 进程。
+  - Run 2：exit 0；旧 pid 3638、新 pid 3903；同样全部回收与端口释放；20/20、4736 字段、差异 0；
+    退出后 8165 无监听、无 next 进程。
+  - 两次运行的 `groups` 与 `summary` 逐字段完全一致；seed 指纹 `33b5d30f…f8d5`；迁移前后 800 单
+    快照哈希三值相等；迁移报告 `mismatches=0`。
+- **证据**：`evidence/dual-run/linux-arm64-node24/verify.txt`、`run1/`、`run2/`、`run1-console.log`、
+  `run2-console.log`、`ps-run1.log`、`ps-run2.log`、`github-actions-run.json`；
+  说明 `evidence/dual-run/ORDER-MESSAGE-6435.md`；复跑工作流 `.github/workflows/linux-arm64-node24-dualrun.yml`。
+- **AC3 复核依据**：见 §10；仅有 AI/自动化复核，**没有独立人类工程师复核或签字**，不含个人信息。
+- **未解决项**：买家消息 #6435 的两项均已按事实处置（脚本修复 + Linux ARM64/Node 24 两次运行证据；
+  AC3 如实披露仅有 AI 复核）。若买家另行要求真人工程师复核，本交付不含该项目，需另行安排。
